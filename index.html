@@ -2888,7 +2888,8 @@
     .auth-root.hidden { display: none !important; }
     body.auth-locked .app-shell,
     body.auth-locked .bottom-nav,
-    body.auth-locked #miniAudioRoot {
+    body.auth-locked #miniAudioRoot,
+    body.auth-locked #kidsRoot {
       display: none !important;
     }
     .auth-card {
@@ -2911,7 +2912,7 @@
       height: 62px;
       border-radius: 50%;
       border: 1.5px solid var(--gold);
-      background: linear-gradient(135deg, var(--accent), var(--bg-secondary));
+      background: linear-gradient(135deg, var(--accent), var(--bg-elevated));
       color: var(--gold-bright);
       display: grid;
       place-items: center;
@@ -2922,7 +2923,7 @@
       display: grid;
       grid-template-columns: 1fr 1fr;
       gap: 6px;
-      background: var(--bg-secondary);
+      background: var(--bg-elevated);
       border: 1px solid var(--gold-soft);
       border-radius: 14px;
       padding: 4px;
@@ -3390,40 +3391,49 @@
     }
 
     function getSqlSchema() {
-      return `-- قاعدة بيانات تطبيق وعينية (PostgreSQL / Supabase Ready)
+      return `-- =====================================================================
+-- قاعدة بيانات تطبيق «وعينية» (PostgreSQL / Supabase Auth + Strict RLS)
+-- آمنة للاستخدام مباشرة مع المفتاح العام (anon key) بدون كشف بيانات الأعضاء
+-- الصق هذا الملف بالكامل في: Supabase -> SQL Editor -> Run
+-- =====================================================================
+
 create extension if not exists "pgcrypto";
 
+-- ---------------------------------------------------------------------
+-- 1) الجداول الأساسية (مرتبطة بـ auth.users بدون password_hash)
+-- ---------------------------------------------------------------------
 create table if not exists public.users (
-  id uuid primary key default gen_random_uuid(),
+  id uuid primary key references auth.users(id) on delete cascade,
   name text not null,
   username text unique not null,
   email text unique,
   phone text unique,
-  password_hash text,
   bio text default '',
   avatar_char text default 'و',
   role text not null default 'member' check (role in ('member','sheikh','moderator','owner')),
   status text not null default 'active' check (status in ('active','banned')),
-  coins integer not null default 0,
+  coins integer not null default 0 check (coins >= 0),
   streak_days integer not null default 0,
   pages_today integer not null default 0,
-  created_at timestamptz default now()
+  created_at timestamptz default now(),
+  updated_at timestamptz default now()
 );
 
 create table if not exists public.posts (
   id uuid primary key default gen_random_uuid(),
-  user_id uuid references public.users(id) on delete cascade,
+  user_id uuid not null references public.users(id) on delete cascade,
   category text default 'عام',
   title text,
   body text not null,
   image_style text,
   likes_count integer default 0,
-  created_at timestamptz default now()
+  created_at timestamptz default now(),
+  updated_at timestamptz default now()
 );
 
 create table if not exists public.stories (
   id uuid primary key default gen_random_uuid(),
-  user_id uuid references public.users(id) on delete cascade,
+  user_id uuid not null references public.users(id) on delete cascade,
   text_content text not null,
   bg_style text,
   expires_at timestamptz default (now() + interval '24 hours'),
@@ -3432,7 +3442,7 @@ create table if not exists public.stories (
 
 create table if not exists public.reels (
   id uuid primary key default gen_random_uuid(),
-  user_id uuid references public.users(id) on delete cascade,
+  user_id uuid not null references public.users(id) on delete cascade,
   title text not null,
   caption text,
   video_url text not null,
@@ -3444,21 +3454,22 @@ create table if not exists public.reels (
 create table if not exists public.support_questions (
   id uuid primary key default gen_random_uuid(),
   user_id uuid references public.users(id) on delete set null,
-  is_anonymous boolean default false,
+  is_anonymous boolean not null default false,
   anon_label text,
   category text default 'عام',
   question_text text not null,
   answer_text text,
   assigned_sheikh text,
   created_at timestamptz default now(),
+  updated_at timestamptz default now(),
   answered_at timestamptz
 );
 
 create table if not exists public.psych_messages (
   id uuid primary key default gen_random_uuid(),
-  user_id uuid references public.users(id) on delete cascade,
-  mode text check (mode in ('named','anonymous')) default 'anonymous',
-  sender text check (sender in ('user','supporter')) not null,
+  user_id uuid not null references public.users(id) on delete cascade,
+  mode text not null check (mode in ('named','anonymous')) default 'anonymous',
+  sender text not null check (sender in ('user','supporter')),
   message_text text not null,
   created_at timestamptz default now()
 );
@@ -3472,8 +3483,9 @@ create table if not exists public.books (
   description text,
   is_paid boolean default false,
   price_egp numeric(10,2) default 0,
-  status text default 'pending' check (status in ('pending','approved','rejected')),
-  created_at timestamptz default now()
+  status text not null default 'pending' check (status in ('pending','approved','rejected')),
+  created_at timestamptz default now(),
+  updated_at timestamptz default now()
 );
 
 create table if not exists public.products (
@@ -3481,22 +3493,23 @@ create table if not exists public.products (
   seller_id uuid references public.users(id) on delete set null,
   name text not null,
   category text not null,
-  price_egp numeric(10,2) not null,
+  price_egp numeric(10,2) not null check (price_egp >= 0),
   description text,
-  status text default 'approved' check (status in ('pending','approved','rejected')),
-  created_at timestamptz default now()
+  status text not null default 'pending' check (status in ('pending','approved','rejected')),
+  created_at timestamptz default now(),
+  updated_at timestamptz default now()
 );
 
 create table if not exists public.orders (
   id text primary key,
-  user_id uuid references public.users(id) on delete set null,
+  user_id uuid not null references public.users(id) on delete cascade,
   customer_name text not null,
   phone text not null,
   address text not null,
   payment_method text not null,
-  coins_used integer default 0,
-  total_egp numeric(10,2) not null,
-  status text default 'جديد',
+  coins_used integer not null default 0 check (coins_used >= 0),
+  total_egp numeric(10,2) not null check (total_egp >= 0),
+  status text not null default 'جديد',
   items_json jsonb not null,
   created_at timestamptz default now()
 );
@@ -3511,16 +3524,17 @@ create table if not exists public.audio_tracks (
   audio_url text,
   plays_count integer default 0,
   downloads_count integer default 0,
-  status text default 'approved' check (status in ('pending','approved')),
-  created_at timestamptz default now()
+  status text not null default 'pending' check (status in ('pending','approved','rejected')),
+  created_at timestamptz default now(),
+  updated_at timestamptz default now()
 );
 
 create table if not exists public.coins_ledger (
   id uuid primary key default gen_random_uuid(),
-  user_id uuid references public.users(id) on delete cascade,
+  user_id uuid not null references public.users(id) on delete cascade,
   reason text not null,
   amount integer not null,
-  tx_type text check (tx_type in ('earn','spend')) not null,
+  tx_type text not null check (tx_type in ('earn','spend')),
   created_at timestamptz default now()
 );
 
@@ -3532,31 +3546,324 @@ create table if not exists public.announcements (
   created_at timestamptz default now()
 );
 
--- ============================================================
--- تحسينات Supabase Egress (فهارس + Delta Sync + سياسة تخزين)
--- ============================================================
-alter table public.users add column if not exists updated_at timestamptz default now();
-alter table public.posts add column if not exists updated_at timestamptz default now();
-alter table public.support_questions add column if not exists updated_at timestamptz default now();
-alter table public.books add column if not exists updated_at timestamptz default now();
-alter table public.products add column if not exists updated_at timestamptz default now();
-alter table public.audio_tracks add column if not exists updated_at timestamptz default now();
-
+-- ---------------------------------------------------------------------
+-- 2) فهارس الأداء وتوفير Supabase Egress
+-- ---------------------------------------------------------------------
 create index if not exists idx_posts_created_at on public.posts (created_at desc);
 create index if not exists idx_posts_updated_at on public.posts (updated_at desc);
 create index if not exists idx_stories_expires_at on public.stories (expires_at desc);
 create index if not exists idx_reels_created_at on public.reels (created_at desc);
 create index if not exists idx_questions_updated_at on public.support_questions (updated_at desc);
+create index if not exists idx_psych_user_created on public.psych_messages (user_id, created_at asc);
 create index if not exists idx_books_status_cat on public.books (status, category);
 create index if not exists idx_products_status_cat on public.products (status, category);
-create index if not exists idx_orders_created_at on public.orders (created_at desc);
+create index if not exists idx_orders_user_created on public.orders (user_id, created_at desc);
 create index if not exists idx_audio_status_cat on public.audio_tracks (status, category);
+create index if not exists idx_ledger_user_created on public.coins_ledger (user_id, created_at desc);
 
--- ملاحظة Egress مهمة:
--- 1) لا تخزن صورًا أو صوتيات بصيغة Base64 داخل أعمدة PostgreSQL.
--- 2) عند رفع ملفات على Supabase Storage استخدم:
---    cacheControl: '31536000' (سنة كاملة) لتعمل عبر الـ CDN Cached Egress.
--- 3) استخدم دائمًا أعمدة محددة (select) + limit/offset بدل select(*).`;
+-- ---------------------------------------------------------------------
+-- 3) دوال الصلاحيات الآمنة (SECURITY DEFINER لمنع recursion في RLS)
+-- ---------------------------------------------------------------------
+create or replace function public.my_role()
+returns text
+language sql
+stable
+security definer
+set search_path = public
+as $$
+  select role from public.users where id = auth.uid();
+$$;
+
+create or replace function public.is_admin()
+returns boolean
+language sql
+stable
+security definer
+set search_path = public
+as $$
+  select coalesce(public.my_role() in ('owner', 'moderator'), false);
+$$;
+
+create or replace function public.is_staff()
+returns boolean
+language sql
+stable
+security definer
+set search_path = public
+as $$
+  select coalesce(public.my_role() in ('owner', 'moderator', 'sheikh'), false);
+$$;
+
+-- دالة مساعدة لتسجيل الدخول باسم المستخدم أو الإيميل أو رقم الهاتف
+-- تُرجع الإيميل الداخلي لـ Supabase Auth فقط بدون كشف جدول users للعامة
+create or replace function public.resolve_login_email(p_identifier text)
+returns text
+language sql
+stable
+security definer
+set search_path = public, auth
+as $$
+  select au.email
+  from public.users u
+  join auth.users au on au.id = u.id
+  where lower(u.username) = lower(trim(regexp_replace(p_identifier, '^@+', '')))
+     or (u.email is not null and lower(u.email) = lower(trim(p_identifier)))
+     or (u.phone is not null and u.phone = regexp_replace(trim(p_identifier), '[\\s\\-()]', '', 'g'))
+  limit 1;
+$$;
+
+revoke all on function public.resolve_login_email(text) from public;
+grant execute on function public.resolve_login_email(text) to anon, authenticated;
+
+-- دالة إنشاء ملف العضو تلقائيًا عند التسجيل عبر Supabase Auth
+create or replace function public.handle_new_auth_user()
+returns trigger
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_name text := coalesce(new.raw_user_meta_data->>'name', 'عضو وعينية');
+  v_username text := lower(coalesce(new.raw_user_meta_data->>'username', 'user_' || substr(replace(new.id::text, '-', ''), 1, 8)));
+  v_email text := nullif(trim(coalesce(new.raw_user_meta_data->>'contact_email', '')), '');
+  v_phone text := nullif(trim(coalesce(new.raw_user_meta_data->>'phone', '')), '');
+  v_bio text := coalesce(new.raw_user_meta_data->>'bio', 'عضو في مجتمع وعينية للقرآن والتزكية.');
+begin
+  insert into public.users (id, name, username, email, phone, bio, avatar_char, role, status, coins)
+  values (new.id, v_name, v_username, v_email, v_phone, v_bio, left(v_name, 1), 'member', 'active', 0)
+  on conflict (id) do nothing;
+  return new;
+end;
+$$;
+
+drop trigger if exists on_auth_user_created on auth.users;
+create trigger on_auth_user_created
+  after insert on auth.users
+  for each row execute function public.handle_new_auth_user();
+
+-- منع أي مستخدم غير أدمن من تعديل role أو coins أو status بنفسه
+create or replace function public.protect_user_sensitive_fields()
+returns trigger
+language plpgsql
+security definer
+set search_path = public
+as $$
+begin
+  if auth.uid() is not null and not public.is_admin() then
+    new.role := old.role;
+    new.status := old.status;
+    -- يُسمح بالخصم فقط من داخل دالة spend_coins_for_order
+    if not (coalesce(current_setting('wainiyya.spending', true), '') = 'on' and new.coins < old.coins) then
+      new.coins := old.coins;
+    end if;
+  elsif auth.uid() is not null and public.my_role() <> 'owner' then
+    -- المشرف لا يغيّر رتب المشرفين أو المالك ولا يحظرهم
+    if old.role in ('owner','moderator') or new.role in ('owner','moderator') then
+      new.role := old.role;
+      if old.id <> auth.uid() then new.status := old.status; end if;
+    end if;
+  end if;
+  new.updated_at := now();
+  return new;
+end;
+$$;
+
+drop trigger if exists trg_protect_user_sensitive_fields on public.users;
+create trigger trg_protect_user_sensitive_fields
+  before update on public.users
+  for each row execute function public.protect_user_sensitive_fields();
+
+-- دالة آمنة لخصم العملات عند إنشاء طلب (بدل تعديل coins من المتصفح)
+create or replace function public.spend_coins_for_order(
+  p_order_id text,
+  p_coins_used integer,
+  p_reason text default 'استخدام عملات في طلب المتجر'
+)
+returns boolean
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_balance integer;
+begin
+  if auth.uid() is null then raise exception 'Unauthorized'; end if;
+  if p_coins_used < 0 then raise exception 'Invalid coins amount'; end if;
+  if p_coins_used = 0 then return true; end if;
+
+  select coins into v_balance from public.users where id = auth.uid() for update;
+  if v_balance is null or v_balance < p_coins_used then
+    raise exception 'Insufficient coins balance';
+  end if;
+
+  perform set_config('wainiyya.spending', 'on', true);
+  update public.users set coins = coins - p_coins_used, updated_at = now() where id = auth.uid();
+  perform set_config('wainiyya.spending', '', true);
+  insert into public.coins_ledger (user_id, reason, amount, tx_type)
+  values (auth.uid(), p_reason || ' #' || p_order_id, -p_coins_used, 'spend');
+  return true;
+end;
+$$;
+
+revoke all on function public.spend_coins_for_order(text, integer, text) from public;
+grant execute on function public.spend_coins_for_order(text, integer, text) to authenticated;
+
+-- ---------------------------------------------------------------------
+-- 4) Views آمنة للعرض العام (تُخفي الإيميل/الهاتف و user_id للمجهول)
+-- ---------------------------------------------------------------------
+create or replace view public.public_profiles as
+select id, name, username, avatar_char, role, streak_days, pages_today
+from public.users
+where status = 'active';
+
+create or replace view public.public_support_questions as
+select
+  id,
+  case when is_anonymous then null else user_id end as user_id,
+  is_anonymous,
+  anon_label,
+  category,
+  question_text,
+  answer_text,
+  assigned_sheikh,
+  created_at,
+  answered_at
+from public.support_questions
+where is_anonymous = false or answer_text is not null;
+
+-- مهم: الـ Views تتجاوز RLS، لذا نسمح بالقراءة فقط
+revoke all on public.public_profiles, public.public_support_questions from anon, authenticated;
+grant select on public.public_profiles, public.public_support_questions to anon, authenticated;
+
+-- ---------------------------------------------------------------------
+-- 5) تفعيل الحماية (Row Level Security) على جميع الجداول الـ 12
+-- ---------------------------------------------------------------------
+alter table public.users enable row level security;
+alter table public.posts enable row level security;
+alter table public.stories enable row level security;
+alter table public.reels enable row level security;
+alter table public.support_questions enable row level security;
+alter table public.psych_messages enable row level security;
+alter table public.books enable row level security;
+alter table public.products enable row level security;
+alter table public.orders enable row level security;
+alter table public.audio_tracks enable row level security;
+alter table public.coins_ledger enable row level security;
+alter table public.announcements enable row level security;
+
+-- سياسات users (حماية الإيميلات وأرقام الهاتف والدور والكوينز)
+create policy "users_select_own_or_admin" on public.users
+  for select using (id = auth.uid() or public.is_admin());
+create policy "users_update_own_or_admin" on public.users
+  for update using (id = auth.uid() or public.is_admin())
+  with check (id = auth.uid() or public.is_admin());
+create policy "users_delete_admin_only" on public.users
+  for delete using (public.is_admin());
+
+-- سياسات posts
+create policy "posts_public_read" on public.posts
+  for select using (true);
+create policy "posts_insert_own" on public.posts
+  for insert with check (user_id = auth.uid());
+create policy "posts_update_own_or_admin" on public.posts
+  for update using (user_id = auth.uid() or public.is_admin());
+create policy "posts_delete_own_or_admin" on public.posts
+  for delete using (user_id = auth.uid() or public.is_admin());
+
+-- سياسات stories (تُعرض الستوريز غير المنتهية فقط)
+create policy "stories_active_read" on public.stories
+  for select using (expires_at > now() or user_id = auth.uid() or public.is_admin());
+create policy "stories_insert_own" on public.stories
+  for insert with check (user_id = auth.uid());
+create policy "stories_delete_own_or_admin" on public.stories
+  for delete using (user_id = auth.uid() or public.is_admin());
+
+-- سياسات reels
+create policy "reels_public_read" on public.reels
+  for select using (true);
+create policy "reels_insert_own" on public.reels
+  for insert with check (user_id = auth.uid());
+create policy "reels_delete_own_or_admin" on public.reels
+  for delete using (user_id = auth.uid() or public.is_admin());
+
+-- سياسات support_questions (سرية الأسئلة المجهولة مضمونة 100%)
+create policy "questions_read_safe" on public.support_questions
+  for select using (
+    is_anonymous = false
+    or user_id = auth.uid()
+    or public.is_staff()
+  );
+create policy "questions_insert_own" on public.support_questions
+  for insert with check (user_id = auth.uid());
+create policy "questions_answer_staff_only" on public.support_questions
+  for update using (public.is_staff());
+create policy "questions_delete_admin_only" on public.support_questions
+  for delete using (public.is_admin());
+
+-- سياسات psych_messages (سرية تامة: صاحب المحادثة أو فريق الدعم فقط)
+create policy "psych_read_own_or_staff" on public.psych_messages
+  for select using (user_id = auth.uid() or public.is_staff());
+create policy "psych_insert_own_or_staff" on public.psych_messages
+  for insert with check (
+    (sender = 'user' and user_id = auth.uid())
+    or (sender = 'supporter' and public.is_staff())
+  );
+create policy "psych_delete_admin_only" on public.psych_messages
+  for delete using (public.is_admin());
+
+-- سياسات books
+create policy "books_read_approved_or_own" on public.books
+  for select using (status = 'approved' or submitted_by = auth.uid() or public.is_admin());
+create policy "books_insert_pending" on public.books
+  for insert with check (submitted_by = auth.uid() and (status = 'pending' or public.is_admin()));
+create policy "books_admin_manage" on public.books
+  for update using (public.is_admin());
+create policy "books_admin_delete" on public.books
+  for delete using (public.is_admin());
+
+-- سياسات products
+create policy "products_read_approved_or_own" on public.products
+  for select using (status = 'approved' or seller_id = auth.uid() or public.is_admin());
+create policy "products_insert_pending" on public.products
+  for insert with check (seller_id = auth.uid() and (status = 'pending' or public.is_admin()));
+create policy "products_admin_manage" on public.products
+  for update using (public.is_admin());
+create policy "products_admin_delete" on public.products
+  for delete using (public.is_admin());
+
+-- سياسات orders
+create policy "orders_read_own_or_admin" on public.orders
+  for select using (user_id = auth.uid() or public.is_admin());
+create policy "orders_insert_own" on public.orders
+  for insert with check (user_id = auth.uid() and (status = 'جديد' or public.is_admin()));
+create policy "orders_update_admin_only" on public.orders
+  for update using (public.is_admin());
+
+-- سياسات audio_tracks
+create policy "audio_read_approved_or_own" on public.audio_tracks
+  for select using (status = 'approved' or submitted_by = auth.uid() or public.is_admin());
+create policy "audio_insert_pending" on public.audio_tracks
+  for insert with check (submitted_by = auth.uid() and (status = 'pending' or public.is_admin()));
+create policy "audio_admin_manage" on public.audio_tracks
+  for update using (public.is_admin());
+create policy "audio_admin_delete" on public.audio_tracks
+  for delete using (public.is_admin());
+
+-- سياسات coins_ledger (قراءة فقط للمستخدم، الإضافة عبر RPC أو الأدمن)
+create policy "ledger_read_own_or_admin" on public.coins_ledger
+  for select using (user_id = auth.uid() or public.is_admin());
+create policy "ledger_insert_admin_only" on public.coins_ledger
+  for insert with check (public.is_admin());
+
+-- سياسات announcements
+create policy "announcements_public_read" on public.announcements
+  for select using (true);
+create policy "announcements_admin_write" on public.announcements
+  for all using (public.is_admin()) with check (public.is_admin());
+
+-- ملاحظة بعد إنشاء أول حساب لك عبر التطبيق:
+-- افتح Table Editor -> users -> غيّر role الخاص بحسابك إلى 'owner' يدويًا مرة واحدة.
+-- ولتقليل الـ Egress عند رفع الصور/الصوتيات على Storage، استخدم cacheControl: '31536000'.`;
     }
 
     const WainiyyaDB = {
@@ -3585,6 +3892,51 @@ create index if not exists idx_audio_status_cat on public.audio_tracks (status, 
         }
         if (!password || password.length < 6) throw new Error("كلمة المرور يجب أن تكون 6 أحرف على الأقل.");
 
+        // وضع Supabase Auth الحقيقي (بدون تخزين password_hash في public.users)
+        if (APP_CONFIG.backendMode === "supabase" && APP_CONFIG.supabaseUrl && APP_CONFIG.supabaseAnonKey) {
+          const authEmail = cleanEmail || `${cleanUsername}@users.wainiyya.local`;
+          const base = APP_CONFIG.supabaseUrl.replace(/\/$/, "");
+          const res = await fetch(`${base}/auth/v1/signup`, {
+            method: "POST",
+            headers: {
+              apikey: APP_CONFIG.supabaseAnonKey,
+              "Content-Type": "application/json"
+            },
+            body: JSON.stringify({
+              email: authEmail,
+              password,
+              data: {
+                name: cleanName,
+                username: cleanUsername,
+                contact_email: cleanEmail || "",
+                phone: cleanPhone || "",
+                bio: bio || "عضو في مجتمع وعينية للقرآن والتزكية."
+              }
+            })
+          });
+          const payload = await res.json();
+          if (!res.ok) throw new Error(payload.msg || payload.error_description || payload.message || "تعذر إنشاء الحساب على Supabase.");
+          const supaUser = payload.user || payload;
+          const accessToken = payload.access_token || "";
+          if (!accessToken) throw new Error("تم إنشاء الحساب. فعّل بريدك (أو أوقف تأكيد البريد في Supabase) ثم سجّل الدخول.");
+          const newUser = {
+            id: supaUser.id,
+            name: cleanName,
+            username: cleanUsername,
+            email: cleanEmail,
+            phone: cleanPhone,
+            bio: bio || "عضو في مجتمع وعينية للقرآن والتزكية.",
+            avatarChar: cleanName[0] || "و",
+            role: "member",
+            status: "active",
+            coins: 0,
+            createdAt: new Date().toISOString()
+          };
+          setCurrentSession({ userId: newUser.id, username: newUser.username, email: newUser.email, role: newUser.role, accessToken, user: newUser, createdAt: Date.now() });
+          return newUser;
+        }
+
+        // الوضع المحلي (localStorage) للمعاينة قبل الربط الفعلي
         const users = readUsersDB();
         if (users.some((u) => (u.username || "").toLowerCase() === cleanUsername)) {
           throw new Error("اسم المستخدم هذا محجوز بالفعل، اختر اسمًا آخر.");
@@ -3623,8 +3975,7 @@ create index if not exists idx_audio_status_cat on public.audio_tracks (status, 
         users.push(newUser);
         writeUsersDB(users);
 
-        const session = { userId: newUser.id, username: newUser.username, email: newUser.email, role: newUser.role, createdAt: Date.now() };
-        setCurrentSession(session);
+        setCurrentSession({ userId: newUser.id, username: newUser.username, email: newUser.email, role: newUser.role, createdAt: Date.now() });
         return newUser;
       },
       async login({ identifier, password }) {
@@ -3633,6 +3984,70 @@ create index if not exists idx_audio_status_cat on public.audio_tracks (status, 
         const cleanPhone = rawId.replace(/[\s\-()]/g, "");
         if (!rawId || !password) throw new Error("يرجى إدخال اسم المستخدم (أو الإيميل / الهاتف) وكلمة المرور.");
 
+        // وضع Supabase Auth الحقيقي (يدعم الدخول بـ username / email / phone عبر RPC آمن)
+        if (APP_CONFIG.backendMode === "supabase" && APP_CONFIG.supabaseUrl && APP_CONFIG.supabaseAnonKey) {
+          const base = APP_CONFIG.supabaseUrl.replace(/\/$/, "");
+          const looksLikeEmail = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanLower);
+          let authEmail = looksLikeEmail ? cleanLower : "";
+          if (!authEmail) {
+            const rpcRes = await fetch(`${base}/rest/v1/rpc/resolve_login_email`, {
+              method: "POST",
+              headers: {
+                apikey: APP_CONFIG.supabaseAnonKey,
+                "Content-Type": "application/json"
+              },
+              body: JSON.stringify({ p_identifier: rawId })
+            });
+            if (rpcRes.ok) {
+              const resolved = await rpcRes.json().catch(() => null);
+              if (typeof resolved === "string" && resolved.includes("@")) authEmail = resolved;
+            }
+          }
+          if (!authEmail) throw new Error("لا يوجد حساب مسجل بهذه البيانات.");
+
+          const res = await fetch(`${base}/auth/v1/token?grant_type=password`, {
+            method: "POST",
+            headers: {
+              apikey: APP_CONFIG.supabaseAnonKey,
+              "Content-Type": "application/json"
+            },
+            body: JSON.stringify({ email: authEmail, password })
+          });
+          const payload = await res.json().catch(() => ({}));
+          if (!res.ok) throw new Error("بيانات الدخول أو كلمة المرور غير صحيحة.");
+          const accessToken = payload.access_token || "";
+          const supaUser = payload.user || {};
+          if (!accessToken || !supaUser.id) throw new Error("استجابة تسجيل الدخول غير مكتملة من Supabase.");
+
+          // جلب ملف المستخدم نفسه فقط (محمي بـ RLS: id = auth.uid())
+          const profRes = await fetch(`${base}/rest/v1/users?id=eq.${encodeURIComponent(supaUser.id)}&select=id,name,username,email,phone,bio,avatar_char,role,status,coins,created_at`, {
+            headers: {
+              apikey: APP_CONFIG.supabaseAnonKey,
+              Authorization: `Bearer ${accessToken}`
+            }
+          });
+          const profRows = profRes.ok ? await profRes.json() : [];
+          const p = profRows[0] || {};
+          if (p.status === "banned") throw new Error("هذا الحساب محظور حاليًا. تواصل مع إدارة المنصة.");
+
+          const userObj = {
+            id: supaUser.id,
+            name: p.name || (supaUser.user_metadata && supaUser.user_metadata.name) || cleanLower,
+            username: p.username || (supaUser.user_metadata && supaUser.user_metadata.username) || cleanLower,
+            email: p.email || "",
+            phone: p.phone || "",
+            bio: p.bio || "عضو في مجتمع وعينية.",
+            avatarChar: p.avatar_char || ((p.name || cleanLower)[0] || "و"),
+            role: p.role || "member",
+            status: p.status || "active",
+            coins: p.coins || 0,
+            createdAt: p.created_at || null
+          };
+          setCurrentSession({ userId: userObj.id, username: userObj.username, email: userObj.email, role: userObj.role, accessToken, user: userObj, createdAt: Date.now() });
+          return userObj;
+        }
+
+        // الوضع المحلي
         const users = readUsersDB();
         const user = users.find((u) =>
           ((u.username || "").toLowerCase() === cleanLower) ||
@@ -3645,8 +4060,7 @@ create index if not exists idx_audio_status_cat on public.audio_tracks (status, 
         const checkHash = await hashPassword(password, user.salt);
         if (checkHash !== user.passwordHash) throw new Error("كلمة المرور غير صحيحة.");
 
-        const session = { userId: user.id, username: user.username, email: user.email, role: user.role, createdAt: Date.now() };
-        setCurrentSession(session);
+        setCurrentSession({ userId: user.id, username: user.username, email: user.email, role: user.role, createdAt: Date.now() });
         return user;
       },
       logout() {
@@ -3655,8 +4069,10 @@ create index if not exists idx_audio_status_cat on public.audio_tracks (status, 
       getActiveUser() {
         const sess = getCurrentSession();
         if (!sess) return null;
+        if (sess.user) return sess.user;
         const users = readUsersDB();
-        return users.find((u) => u.id === sess.userId) || null;
+        const found = users.find((u) => u.id === sess.userId);
+        return found && found.status !== "banned" ? found : null;
       },
       getAllUsersSafe() {
         return readUsersDB().map((u) => ({
@@ -3669,6 +4085,8 @@ create index if not exists idx_audio_status_cat on public.audio_tracks (status, 
           status: u.status || "active",
           coins: u.coins || 0,
           warnings: u.warnings || 0,
+          banned: u.status === "banned",
+          pagesToday: u.pagesDate === dayKey() ? u.pagesToday || 0 : 0,
           joined: u.joined || "الآن"
         }));
       },
@@ -3744,7 +4162,7 @@ create index if not exists idx_audio_status_cat on public.audio_tracks (status, 
             method: "GET",
             headers: {
               apikey: APP_CONFIG.supabaseAnonKey,
-              Authorization: `Bearer ${APP_CONFIG.supabaseAnonKey}`,
+              Authorization: `Bearer ${(getCurrentSession() && getCurrentSession().accessToken) || APP_CONFIG.supabaseAnonKey}`,
               Accept: "application/json",
               Prefer: "count=planned"
             }
@@ -3776,7 +4194,7 @@ create index if not exists idx_audio_status_cat on public.audio_tracks (status, 
           method: "PATCH",
           headers: {
             apikey: APP_CONFIG.supabaseAnonKey,
-            Authorization: `Bearer ${APP_CONFIG.supabaseAnonKey}`,
+            Authorization: `Bearer ${(getCurrentSession() && getCurrentSession().accessToken) || APP_CONFIG.supabaseAnonKey}`,
             "Content-Type": "application/json",
             Prefer: "return=minimal"
           },
@@ -4904,11 +5322,91 @@ create index if not exists idx_audio_status_cat on public.audio_tracks (status, 
       };
     }
 
+    /* بيانات خاصة بكل حساب (تُحفظ في مفتاح مستقل لكل مستخدم) */
+    const PERSONAL_KEYS = ["user", "currentRole", "settings", "progress", "bookmarks", "notes", "highlights", "lockScreen",
+      "tasbih", "coins", "coinsHistory", "cart", "favAudio", "favDuas", "adhkarCounts", "khatma", "tawawe", "kids",
+      "iltizam", "fasting", "zakat", "following", "selectedSurahId", "selectedProgramId", "mushafSearch", "openCommentsPostId"];
+    const PERSONAL_SUPPORT_KEYS = ["chatMode", "chatMessages"];
+    const userDataKey = (id) => APP_CONFIG.appDataPrefix + id;
+
+    function pickPersonal(src) {
+      const out = { support: {} };
+      PERSONAL_KEYS.forEach((k) => { out[k] = src[k]; });
+      PERSONAL_SUPPORT_KEYS.forEach((k) => { out.support[k] = src.support[k]; });
+      return out;
+    }
+
+    function switchUserData(userId) {
+      if (state.user.id === userId) return;
+      // البيانات القديمة غير المرتبطة بحساب تنتقل لأول مستخدم يدخل
+      const adoptLegacy = !state.user.id;
+      let saved = null;
+      try { saved = JSON.parse(localStorage.getItem(userDataKey(userId))); } catch (e) {}
+      if (adoptLegacy && !saved) return;
+      const def = getDefaultState();
+      const fresh = pickPersonal(def);
+      const next = { ...state, ...fresh, ...(saved || {}) };
+      next.support = { ...state.support, ...fresh.support, ...((saved && saved.support) || {}) };
+      state = normalizeState(next);
+    }
+
+    function dayKey(offset = 0) {
+      const d = new Date();
+      d.setDate(d.getDate() + offset);
+      return `${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()}`;
+    }
+
+    // أسبوع يبدأ من السبت
+    function weekKey() {
+      return dayKey(-((new Date().getDay() + 1) % 7));
+    }
+
+    function rolloverDay() {
+      const p = state.progress;
+      const today = dayKey();
+      if (p.activeDate === today) return false;
+      if (p.activeDate) {
+        p.ayahsReadToday = 0;
+        p.readKeysToday = [];
+        p.adhkarProgress = { morning: [], evening: [] };
+        state.adhkarCounts = {};
+        state.kids.adhkarCounts = {};
+      }
+      if (p.lastReadDate !== today && p.lastReadDate !== dayKey(-1)) p.streakDays = 0;
+      if (p.weekKey !== weekKey()) {
+        p.weekKey = weekKey();
+        p.weeklyPages = [0, 0, 0, 0, 0, 0, 0];
+      }
+      p.activeDate = today;
+      return true;
+    }
+
+    function recordReading(surahId, ayahNum) {
+      rolloverDay();
+      const p = state.progress;
+      const today = dayKey();
+      if (p.lastReadDate !== today) {
+        p.streakDays = p.lastReadDate === dayKey(-1) ? (p.streakDays || 0) + 1 : 1;
+        p.lastReadDate = today;
+      }
+      if (!Array.isArray(p.readKeysToday)) p.readKeysToday = [];
+      const key = `${surahId}:${ayahNum}`;
+      if (!p.readKeysToday.includes(key)) p.readKeysToday.push(key);
+      p.ayahsReadToday = p.readKeysToday.length;
+      p.weeklyPages[(new Date().getDay() + 1) % 7] = Math.round(p.ayahsReadToday / 2);
+    }
+
     function loadState() {
       try {
         const raw = localStorage.getItem(STORAGE_KEY);
         if (!raw) return getDefaultState();
-        const parsed = JSON.parse(raw);
+        return normalizeState(JSON.parse(raw));
+      } catch (err) {
+        return getDefaultState();
+      }
+    }
+
+    function normalizeState(parsed) {
         const def = getDefaultState();
         return {
           ...def,
@@ -4941,7 +5439,9 @@ create index if not exists idx_audio_status_cat on public.audio_tracks (status, 
           },
           coins: typeof parsed.coins === "number" ? parsed.coins : def.coins,
           currentRole: parsed.currentRole || def.currentRole,
-          storeProducts: (Array.isArray(parsed.storeProducts) && parsed.storeProducts.length && parsed.storeProducts[0].category) ? parsed.storeProducts : def.storeProducts,
+          storeProducts: (Array.isArray(parsed.storeProducts) && parsed.storeProducts.some((p) => p.category))
+            ? parsed.storeProducts.map((p, i) => ({ id: "prd-fix-" + i, category: "هدايا", priceNum: parseFloat(p.price) || 0, ...p }))
+            : def.storeProducts,
           cart: Array.isArray(parsed.cart) ? parsed.cart : def.cart,
           sellerProducts: Array.isArray(parsed.sellerProducts) ? parsed.sellerProducts : def.sellerProducts,
           audioTracks: Array.isArray(parsed.audioTracks) ? parsed.audioTracks : def.audioTracks,
@@ -5005,9 +5505,6 @@ create index if not exists idx_audio_status_cat on public.audio_tracks (status, 
           circles: Array.isArray(parsed.circles) ? parsed.circles : def.circles,
           notifications: Array.isArray(parsed.notifications) ? parsed.notifications : def.notifications
         };
-      } catch (err) {
-        return getDefaultState();
-      }
     }
 
     let state = loadState();
@@ -5069,6 +5566,14 @@ create index if not exists idx_audio_status_cat on public.audio_tracks (status, 
     function saveState() {
       try {
         localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+        if (state.user.id) {
+          localStorage.setItem(userDataKey(state.user.id), JSON.stringify(pickPersonal(state)));
+          WainiyyaDB.updateUserRecord(state.user.id, {
+            coins: state.coins,
+            pagesToday: Math.round((state.progress.ayahsReadToday || 0) / 2),
+            pagesDate: state.progress.activeDate || ""
+          });
+        }
       } catch (err) {
         // تجاهل صامت إذا كان التخزين المحلي مقيدًا
       }
@@ -5749,7 +6254,7 @@ create index if not exists idx_audio_status_cat on public.audio_tracks (status, 
           if (!hasBookmark) return false;
         }
         if (q) {
-          return s.name.includes(q) || s.ayahs.some((a) => a.text.includes(q) || a.tafsir.includes(q));
+          return arIncludes(s.name, q) || s.ayahs.some((a) => arIncludes(a.text, q) || arIncludes(a.tafsir, q));
         }
         return true;
       });
@@ -5778,7 +6283,7 @@ create index if not exists idx_audio_status_cat on public.audio_tracks (status, 
               <div class="fw-700 text-gold text-sm mb-2">العلامات المرجعية (${state.bookmarks.length})</div>
               <div class="flex-row flex-wrap">
                 ${state.bookmarks.slice(0, 6).map((b) => `
-                  <button class="badge" data-action="open-surah" data-surah="${b.surahId}" style="padding:5px 12px;">
+                  <button class="badge" data-action="open-surah" data-surah="${b.surahId}" data-ayah="${b.ayahNum}" style="padding:5px 12px;">
                     ★ ${escapeHtml(b.label)}
                   </button>
                 `).join("")}
@@ -6880,6 +7385,10 @@ create index if not exists idx_audio_status_cat on public.audio_tracks (status, 
     }
 
     /* ---- هـ) حسابي (My Account) ---- */
+    function myItems(list) {
+      return list.filter((x) => !x.ownerId || x.ownerId === state.user.id);
+    }
+
     function renderAccountView() {
       const days = ["س", "ح", "ن", "ث", "ر", "خ", "ج"];
       const vals = state.progress.weeklyPages || [4, 6, 3, 7, 5, 8, 6];
@@ -6951,7 +7460,7 @@ create index if not exists idx_audio_status_cat on public.audio_tracks (status, 
                 <div style="display:flex;flex-direction:column;gap:8px;max-height:145px;overflow-y:auto;">
                   ${state.bookmarks.map((b) => `
                     <div class="flex-between" style="background:var(--bg-elevated);padding:7px 10px;border-radius:10px;">
-                      <button class="text-sm text-gold fw-700" data-action="open-surah" data-surah="${b.surahId}">★ ${escapeHtml(b.label)}</button>
+                      <button class="text-sm text-gold fw-700" data-action="open-surah" data-surah="${b.surahId}" data-ayah="${b.ayahNum}">★ ${escapeHtml(b.label)}</button>
                       <button class="text-xs text-muted" data-action="toggle-bookmark" data-surah="${b.surahId}" data-ayah="${b.ayahNum}">حذف</button>
                     </div>
                   `).join("")}
@@ -6963,17 +7472,17 @@ create index if not exists idx_audio_status_cat on public.audio_tracks (status, 
           ${renderStarDivider("كتبي المرسلة للمراجعة")}
           <div class="islamic-card">
             <div class="flex-between mb-2">
-              <span class="fw-700 text-gold text-sm">الكتب التي أرسلتها (${state.submittedBooks.length})</span>
+              <span class="fw-700 text-gold text-sm">الكتب التي أرسلتها (${myItems(state.submittedBooks).length})</span>
               <button class="btn btn-secondary" style="padding:4px 10px;font-size:0.74rem;" data-action="open-add-book">+ أضف كتابًا</button>
             </div>
-            ${state.submittedBooks.length === 0 ? `<p class="text-xs text-muted">لم ترسل أي كتاب بعد.</p>` : state.submittedBooks.map((b) => `
+            ${myItems(state.submittedBooks).length === 0 ? `<p class="text-xs text-muted">لم ترسل أي كتاب بعد.</p>` : myItems(state.submittedBooks).map((b) => `
               <div class="flex-between flex-wrap" style="padding:8px 10px;border-radius:10px;background:var(--bg-elevated);margin-bottom:6px;border:1px solid var(--gold-soft);">
                 <div>
                   <div class="text-sm fw-700">${escapeHtml(b.title)}</div>
                   <div class="text-xs text-muted">${escapeHtml(b.author)} • ${escapeHtml(b.category)}</div>
                 </div>
                 <span class="role-badge ${b.status === "approved" ? "status-active" : "role-moderator"}">
-                  ${b.status === "approved" ? "معتمد ✓" : "قيد المراجعة"}
+                  ${b.status === "approved" ? "معتمد ✓" : b.status === "rejected" ? "مرفوض" : "قيد المراجعة"}
                 </span>
               </div>
             `).join("")}
@@ -7325,7 +7834,7 @@ create index if not exists idx_audio_status_cat on public.audio_tracks (status, 
             `).join("")}
           ` : `
             <div class="privacy-banner-psych">
-              🌿 <strong>تنويه مهم:</strong> فريق الدعم هنا مستمعون مدرّبون للمساندة الأولية فقط و<strong>ليسوا أطباء</strong>، ولا يغني هذا عن الاستشارة الطبية أو النفسية المتخصصة عند الحاجة.
+              🌿 <strong>تنويه مهم:</strong> هذه نسخة تجريبية: الردود <strong>تلقائية ولا يقرأ رسائلك أحد</strong> الآن. إذا كنت في خطر أو تفكر في إيذاء نفسك فاتصل فورًا بالإسعاف (123 في مصر) أو تحدّث مع شخص تثق به.
             </div>
 
             <div class="islamic-card" style="border-color:#67c4a5;">
@@ -7343,7 +7852,7 @@ create index if not exists idx_audio_status_cat on public.audio_tracks (status, 
                 ${sp.chatMessages.map((m) => `
                   <div class="chat-msg ${m.sender}">
                     <div class="text-xs" style="opacity:0.75;margin-bottom:2px;">
-                      ${m.sender === "supporter" ? "مستمع مدرّب (دعم وعينية)" : (sp.chatMode === "anonymous" ? "أنت (مجهول)" : escapeHtml(state.user.name))} • ${escapeHtml(m.time)}
+                      ${m.sender === "supporter" ? "رد تلقائي (وعينية)" : (sp.chatMode === "anonymous" ? "أنت (مجهول)" : escapeHtml(state.user.name))} • ${escapeHtml(m.time)}
                     </div>
                     <div>${escapeHtml(m.text)}</div>
                   </div>
@@ -7621,7 +8130,7 @@ create index if not exists idx_audio_status_cat on public.audio_tracks (status, 
                 ${adm.orders.map((o) => `
                   <tr>
                     <td class="text-gold fw-700">${escapeHtml(o.id)}</td>
-                    <td>${escapeHtml(o.customer)}</td>
+                    <td>${escapeHtml(o.customer)}<div class="text-xs text-muted">${escapeHtml(o.phone || "")}<br>${escapeHtml(o.address || "")}<br>${escapeHtml(o.payment || "")}</div></td>
                     <td>${escapeHtml(o.product)}</td>
                     <td>${escapeHtml(o.total)}</td>
                     <td>
@@ -7881,15 +8390,15 @@ create index if not exists idx_audio_status_cat on public.audio_tracks (status, 
             </div>
 
             <div class="islamic-card">
-              <div class="fw-700 text-gold mb-2">لوحة البائع — منتجاتك المرسلة (${state.sellerProducts.length})</div>
-              ${state.sellerProducts.map((sp) => `
+              <div class="fw-700 text-gold mb-2">لوحة البائع — منتجاتك المرسلة (${myItems(state.sellerProducts).length})</div>
+              ${myItems(state.sellerProducts).map((sp) => `
                 <div class="flex-between flex-wrap" style="padding:10px 12px;border-radius:12px;background:var(--bg-elevated);border:1px solid var(--gold-soft);margin-bottom:8px;">
                   <div>
                     <div class="fw-700 text-sm">${sp.icon || "🎁"} ${escapeHtml(sp.name)}</div>
                     <div class="text-xs text-muted">${escapeHtml(sp.category)} • ${escapeHtml(sp.price)}</div>
                   </div>
                   <span class="role-badge ${sp.status === "approved" ? "status-active" : "role-moderator"}">
-                    ${sp.status === "approved" ? "معتمد ✓" : "قيد المراجعة"}
+                    ${sp.status === "approved" ? "معتمد ✓" : sp.status === "rejected" ? "مرفوض" : "قيد المراجعة"}
                   </span>
                 </div>
               `).join("")}
@@ -7982,8 +8491,8 @@ create index if not exists idx_audio_status_cat on public.audio_tracks (status, 
           </div>
           <input type="range" min="0" max="${maxCoins}" value="${runtime.checkoutCoinsUse}" data-input="checkout-coins" style="width:100%;accent-color:var(--gold);" />
           <div class="flex-between text-xs mt-2">
-            <span>الخصم المستخدم: <strong class="text-gold">${runtime.checkoutCoinsUse} ج.م</strong></span>
-            <span>الإجمالي النهائي: <strong class="text-gold">${finalTotal} ج.م</strong></span>
+            <span>الخصم المستخدم: <strong class="text-gold" id="coinsUsedVal">${runtime.checkoutCoinsUse} ج.م</strong></span>
+            <span>الإجمالي النهائي: <strong class="text-gold" id="cartTotalVal">${finalTotal} ج.م</strong></span>
           </div>
         </div>
 
@@ -7995,7 +8504,7 @@ create index if not exists idx_audio_status_cat on public.audio_tracks (status, 
             <option value="الدفع عند الاستلام">الدفع عند الاستلام</option>
             <option value="بطاقة بنكية (تجريبي)">بطاقة بنكية (واجهة تجريبية)</option>
           </select>
-          <button type="submit" class="btn btn-primary" style="width:100%;">تأكيد الطلب (${finalTotal} ج.م)</button>
+          <button type="submit" id="checkoutSubmit" class="btn btn-primary" style="width:100%;">تأكيد الطلب (${finalTotal} ج.م)</button>
         </form>
       `);
     }
@@ -8013,7 +8522,7 @@ create index if not exists idx_audio_status_cat on public.audio_tracks (status, 
 
       const filtered = allFreeBooks.filter((b) => {
         if (shelf !== "الكل" && b.category !== shelf) return false;
-        if (q && !b.title.includes(q) && !b.author.includes(q) && !b.desc.includes(q)) return false;
+        if (q && !arIncludes(b.title, q) && !arIncludes(b.author, q) && !arIncludes(b.desc, q)) return false;
         return true;
       });
 
@@ -8136,22 +8645,36 @@ create index if not exists idx_audio_status_cat on public.audio_tracks (status, 
     }
 
 
+    const AR_MARKS = "[\\u0610-\\u061A\\u064B-\\u065F\\u0670\\u06D6-\\u06ED\\u0640]";
+    function normalizeAr(str) {
+      return String(str || "")
+        .replace(new RegExp(AR_MARKS, "g"), "")
+        .replace(/[أإآٱ]/g, "ا")
+        .toLowerCase();
+    }
+
+    function arIncludes(text, query) {
+      return normalizeAr(text).includes(normalizeAr(query));
+    }
+
     function highlightMatch(text, query) {
-      const safe = escapeHtml(text);
-      const q = (query || "").trim();
-      if (!q) return safe;
-      const escapedQ = q.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-      try {
-        return safe.replace(new RegExp(escapedQ, "gi"), (m) => `<mark class="search-hl">${m}</mark>`);
-      } catch (e) {
-        return safe;
-      }
+      const raw = String(text || "");
+      const q = normalizeAr((query || "").trim());
+      if (!q) return escapeHtml(raw);
+      const pattern = [...q]
+        .map((ch) => (ch === "ا" ? "[اأإآٱ]" : ch.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")) + AR_MARKS + "*")
+        .join("");
+      // التقسيم قبل الترميز حتى لا يتأثر ترميز HTML
+      return raw
+        .split(new RegExp(`(${pattern})`, "gi"))
+        .map((part, i) => (i % 2 ? `<mark class="search-hl">${escapeHtml(part)}</mark>` : escapeHtml(part)))
+        .join("");
     }
 
     function collectGlobalSearchItems(query) {
       const q = (query || "").trim();
       const out = [];
-      const match = (str) => !q || String(str || "").includes(q);
+      const match = (str) => !q || arIncludes(str, q);
 
       // 1) آيات القرآن
       SURAHS.forEach((s) => {
@@ -8516,7 +9039,23 @@ create index if not exists idx_audio_status_cat on public.audio_tracks (status, 
       `;
     }
 
+    const SCROLL_BOXES = ["commReelsVp", "tawaweReelVp", "supportChatBox"];
     function renderApp() {
+      const saved = SCROLL_BOXES.map((id) => [id, document.getElementById(id)?.scrollTop]);
+      renderAppContent();
+      saved.forEach(([id, top]) => {
+        const el = document.getElementById(id);
+        if (el && top) el.scrollTo({ top, behavior: "instant" });
+      });
+      const vp = document.getElementById("reelsViewport");
+      const last = state.progress.lastRead;
+      if (vp && last && Number(vp.dataset.surahId) === last.surahId) {
+        const slide = vp.querySelector(`[data-ayah-num="${last.ayahNum}"]`);
+        if (slide) vp.scrollTo({ top: Number(slide.dataset.reelIndex) * vp.clientHeight, behavior: "instant" });
+      }
+    }
+
+    function renderAppContent() {
       const kidsRoot = document.getElementById("kidsRoot");
       if (state.kids && state.kids.active) {
         document.body.classList.add("kids-active");
@@ -8567,6 +9106,7 @@ create index if not exists idx_audio_status_cat on public.audio_tracks (status, 
           const ayah = surah.ayahs[idx];
           if (!ayah) return;
           state.progress.lastRead = { surahId, ayahNum: ayah.n, page: SURAH_PAGES[surahId] || 1 };
+          recordReading(surahId, ayah.n);
           const lbl = document.getElementById("reelPosLabel");
           if (lbl) lbl.textContent = `الآية ${ayah.n} (${surah.ayahs.length} آيات)`;
           saveState();
@@ -8792,6 +9332,8 @@ create index if not exists idx_audio_status_cat on public.audio_tracks (status, 
       `;
 
       runtime.storyTimer = setInterval(() => {
+        const reply = root.querySelector('input[name="reply"]');
+        if (reply && (document.activeElement === reply || reply.value)) return;
         runtime.storyProgress += 2;
         const bar = document.getElementById(`storyBar-${idx}`);
         if (bar) bar.style.width = `${Math.min(100, runtime.storyProgress)}%`;
@@ -9317,8 +9859,13 @@ create index if not exists idx_audio_status_cat on public.audio_tracks (status, 
         const sid = Number(target.dataset.surah);
         state.activeTab = "mushaf";
         state.selectedSurahId = sid;
-        state.progress.lastRead = { surahId: sid, ayahNum: SURAHS.find((s) => s.id === sid)?.ayahs[0]?.n || 1, page: SURAH_PAGES[sid] || 1 };
-        state.progress.ayahsReadToday += 1;
+        const surahObj = SURAHS.find((s) => s.id === sid);
+        const prev = state.progress.lastRead || {};
+        const wanted = Number(target.dataset.ayah) || (prev.surahId === sid ? prev.ayahNum : 0);
+        const startAyah = surahObj?.ayahs.some((a) => a.n === wanted) ? wanted : surahObj?.ayahs[0]?.n || 1;
+        state.progress.lastRead = { surahId: sid, ayahNum: startAyah, page: SURAH_PAGES[sid] || 1 };
+        recordReading(sid, startAyah);
+        runtime.playingAyahIndex = 0;
         if (action === "open-surah-close") closeModal();
         saveState();
         renderApp();
@@ -9532,6 +10079,7 @@ create index if not exists idx_audio_status_cat on public.audio_tracks (status, 
                   showToast("إعادة السورة من البداية");
                 } else {
                   stopSimulatedAudio();
+                  runtime.playingAyahIndex = 0;
                   showToast("انتهت التلاوة التجريبية للسورة");
                 }
               }
@@ -9625,7 +10173,7 @@ create index if not exists idx_audio_status_cat on public.audio_tracks (status, 
         if (state.kids.pinEnabled) {
           openModal("رمز الوالدين للخروج", `
             <form data-form="verify-kids-pin">
-              <p class="text-sm text-secondary mb-2">أدخل رمز الوالدين المكوّن من 4 أرقام للعودة للموقع الرئيسي (الافتراضي: ${escapeHtml(state.kids.pinCode)}).</p>
+              <p class="text-sm text-secondary mb-2">أدخل رمز الوالدين المكوّن من 4 أرقام للعودة للموقع الرئيسي.</p>
               <input type="password" name="pin" class="input-field mb-3" maxlength="6" placeholder="****" required />
               <button type="submit" class="btn btn-primary" style="width:100%;">تأكيد الخروج</button>
             </form>
@@ -9768,6 +10316,7 @@ create index if not exists idx_audio_status_cat on public.audio_tracks (status, 
           if (!state.tawawe.passedQuizzes.includes(wk)) {
             state.tawawe.passedQuizzes.push(wk);
             state.coins += 30;
+            state.coinsHistory.unshift({ id: "ch-" + Date.now(), title: qz.title, amount: 30, type: "earn", time: "الآن" });
             saveState();
             renderApp();
             showToast("إجابة صحيحة! أحسنت (+30 عملة) 🎉");
@@ -9790,6 +10339,7 @@ create index if not exists idx_audio_status_cat on public.audio_tracks (status, 
         if (!state.tawawe.certClaimed) {
           state.tawawe.certClaimed = true;
           state.coins += 200;
+          state.coinsHistory.unshift({ id: "ch-" + Date.now(), title: "مكافأة التخرج من برنامج توعوي", amount: 200, type: "earn", time: "الآن" });
           saveState();
           openTawaweCertificateModal();
           showToast("مبارك التخرج! تمت إضافة 200 عملة إلى رصيدك 🪙");
@@ -9903,8 +10453,13 @@ create index if not exists idx_audio_status_cat on public.audio_tracks (status, 
       }
 
       if (action === "set-khatma-plan") {
-        state.khatma.planId = target.dataset.plan;
-        state.khatma.rewardClaimed = false;
+        const k = state.khatma;
+        k.byPlan = k.byPlan || {};
+        k.byPlan[k.planId] = { completedDays: k.completedDays, rewardClaimed: k.rewardClaimed };
+        k.planId = target.dataset.plan;
+        const stored = k.byPlan[k.planId];
+        k.completedDays = stored ? stored.completedDays : [];
+        k.rewardClaimed = stored ? stored.rewardClaimed : false;
         saveState();
         renderApp();
         showToast("تم تحديث خطة الختمة وتقسيم الورد تلقائيًا");
@@ -10040,8 +10595,11 @@ create index if not exists idx_audio_status_cat on public.audio_tracks (status, 
 
       if (action === "open-tawawe-from-search") {
         state.activeTab = "programs";
+        state.selectedProgramId = null;
         runtime.programsSectionTab = "tawawe";
-        runtime.tawaweActiveDay = Number(target.dataset.day);
+        const wantedDay = Number(target.dataset.day);
+        runtime.tawaweActiveDay = wantedDay <= (state.tawawe.unlockedDay || 1) ? wantedDay : null;
+        if (!runtime.tawaweActiveDay) showToast("هذا اليوم لم يُفتح بعد — أكمل الأيام السابقة أولًا");
         renderApp();
         return;
       }
@@ -10095,7 +10653,10 @@ create index if not exists idx_audio_status_cat on public.audio_tracks (status, 
               next.plays = (next.plays || 0) + 1;
               saveState();
             }
-            if (state.activeTab === "audio") renderApp();
+            const typing = document.activeElement?.closest?.('[data-form="submit-audio-track"]');
+            const form = document.querySelector('[data-form="submit-audio-track"]');
+            const dirty = form && [...form.querySelectorAll("input[type=text]")].some((i) => i.value !== i.defaultValue);
+            if (state.activeTab === "audio" && !typing && !dirty) renderApp();
             else renderMiniAudioPlayer();
           }, 1000);
         }
@@ -10317,6 +10878,7 @@ create index if not exists idx_audio_status_cat on public.audio_tracks (status, 
           return;
         }
         m.warnings = (m.warnings || 0) + 1;
+        WainiyyaDB.updateUserRecord(m.id, { warnings: m.warnings });
         saveState();
         renderApp();
         showToast(`تم إرسال تحذير إلى ${m.name}`);
@@ -10331,6 +10893,7 @@ create index if not exists idx_audio_status_cat on public.audio_tracks (status, 
           return;
         }
         m.banned = !m.banned;
+        WainiyyaDB.updateUserRecord(m.id, { status: m.banned ? "banned" : "active" });
         saveState();
         renderApp();
         showToast(m.banned ? `تم حظر ${m.name}` : `تم فك الحظر عن ${m.name}`);
@@ -10341,10 +10904,26 @@ create index if not exists idx_audio_status_cat on public.audio_tracks (status, 
         const id = target.dataset.id;
         const dec = target.dataset.decision;
         const item = state.admin.moderation.find((x) => x.id === id);
-        if (item) item.status = dec;
-        else if (id.startsWith("live-")) {
-          const idx = Number(id.replace("live-", ""));
-          if (state.reportedItems[idx]) state.reportedItems[idx].status = dec;
+        if (item) {
+          item.status = dec;
+          const status = dec === "approved" ? "approved" : "rejected";
+          const book = state.submittedBooks.find((b) => b.id === item.refId);
+          if (book) book.status = status;
+          const prod = state.sellerProducts.find((p) => p.id === item.refId);
+          if (prod) {
+            prod.status = status;
+            state.storeProducts = state.storeProducts.filter((p) => p.id !== prod.id);
+            if (status === "approved") state.storeProducts.unshift({ ...prod, tag: "جديد" });
+          }
+        } else if (id.startsWith("live-")) {
+          const rep = state.reportedItems[Number(id.replace("live-", ""))];
+          if (rep) {
+            rep.status = dec;
+            if (dec === "removed") {
+              state.posts = state.posts.filter((p) => p.id !== rep.id);
+              state.reels = state.reels.filter((r) => r.id !== rep.id);
+            }
+          }
         }
         saveState();
         renderApp();
@@ -10614,7 +11193,7 @@ create index if not exists idx_audio_status_cat on public.audio_tracks (status, 
 
       if (action === "open-reset-modal") {
         openModal("إعادة ضبط البيانات", `
-          <p class="text-sm text-secondary" style="line-height:1.7;">هل أنت متأكد من إعادة ضبط التقدم والعلامات المرجعية والمنشورات إلى البيانات التجريبية الافتراضية؟</p>
+          <p class="text-sm text-secondary" style="line-height:1.7;">هل أنت متأكد من مسح تقدمك وعلاماتك المرجعية وملاحظاتك وعملاتك؟ لا يمكن التراجع.</p>
           <div class="flex-row mt-3">
             <button class="btn btn-danger" data-action="confirm-reset">نعم، إعادة الضبط</button>
             <button class="btn btn-secondary" data-action="close-modal">إلغاء</button>
@@ -10625,7 +11204,15 @@ create index if not exists idx_audio_status_cat on public.audio_tracks (status, 
 
       if (action === "confirm-reset") {
         stopSimulatedAudio();
-        state = getDefaultState();
+        // إعادة ضبط بياناتك الشخصية فقط دون المساس بالمحتوى المشترك
+        const blank = getDefaultState();
+        const personal = pickPersonal(blank);
+        state = { ...state, ...personal, theme: blank.theme, support: { ...state.support, ...personal.support } };
+        const me = WainiyyaDB.getActiveUser();
+        if (me) {
+          state.user.id = me.id;
+          syncActiveUserIntoState(me);
+        }
         applyTheme(state.theme);
         saveState();
         closeModal();
@@ -10668,7 +11255,13 @@ create index if not exists idx_audio_status_cat on public.audio_tracks (status, 
       }
       if (e.target.matches('[data-input="checkout-coins"]')) {
         runtime.checkoutCoinsUse = Number(e.target.value) || 0;
-        openCartModal();
+        const finalTotal = Math.max(0, getCartSubtotal() - runtime.checkoutCoinsUse);
+        const used = document.getElementById("coinsUsedVal");
+        const total = document.getElementById("cartTotalVal");
+        const submit = document.getElementById("checkoutSubmit");
+        if (used) used.textContent = `${runtime.checkoutCoinsUse} ج.م`;
+        if (total) total.textContent = `${finalTotal} ج.م`;
+        if (submit) submit.textContent = `تأكيد الطلب (${finalTotal} ج.م)`;
         return;
       }
       if (e.target.matches('[data-input="admin-member-search"]')) {
@@ -10706,7 +11299,10 @@ create index if not exists idx_audio_status_cat on public.audio_tracks (status, 
       if (e.target.matches('[data-input="ls-opacity"]')) {
         state.lockScreen.opacity = Number(e.target.value);
         saveState();
-        renderApp();
+        const ayahBox = document.querySelector(".phone-ayah-box");
+        if (ayahBox) ayahBox.style.background = `rgba(7,34,27,${(state.lockScreen.opacity / 100).toFixed(2)})`;
+        const label = e.target.previousElementSibling;
+        if (label) label.textContent = `5) شفافية الخلفية (${state.lockScreen.opacity}%)`;
         return;
       }
       if (e.target.matches('[data-input="mushaf-search"]')) {
@@ -10732,6 +11328,7 @@ create index if not exists idx_audio_status_cat on public.audio_tracks (status, 
             return;
           }
           m.role = newRole;
+          WainiyyaDB.updateUserRecord(m.id, { role: newRole });
           saveState();
           renderApp();
           showToast(`تم تحديث رتبة ${m.name} إلى ${ROLE_LABELS[newRole]}`);
@@ -10789,9 +11386,11 @@ create index if not exists idx_audio_status_cat on public.audio_tracks (status, 
 
       if (type === "admin-save-product") {
         const idx = Number(form.dataset.idx);
-        const obj = { name: form.name.value.trim(), price: form.price.value.trim(), tag: form.tag.value.trim() || "مميز" };
-        if (idx >= 0) state.storeProducts[idx] = obj;
-        else state.storeProducts.unshift(obj);
+        const priceNum = parseFloat(form.price.value.replace(/[٠-٩]/g, (d) => "٠١٢٣٤٥٦٧٨٩".indexOf(d)).replace(/[^0-9.]/g, "")) || 0;
+        if (!priceNum) { showToast("أدخل سعرًا صحيحًا"); return; }
+        const obj = { name: form.name.value.trim(), price: `${priceNum} ج.م`, priceNum, tag: form.tag.value.trim() || "مميز" };
+        if (idx >= 0) state.storeProducts[idx] = { ...state.storeProducts[idx], ...obj };
+        else state.storeProducts.unshift({ id: "prd-" + Date.now(), category: "هدايا", icon: "🎁", desc: "", ...obj });
         saveState();
         closeModal();
         renderApp();
@@ -10814,6 +11413,9 @@ create index if not exists idx_audio_status_cat on public.audio_tracks (status, 
         state.admin.orders.unshift({
           id: ordId,
           customer: form.name.value.trim(),
+          phone: form.phone.value.trim(),
+          address: form.address.value.trim(),
+          payment: form.payment.value,
           product: firstProd ? firstProd.name + (state.cart.length > 1 ? ` +${state.cart.length - 1}` : "") : "طلب متجر",
           total: `${finalTotal} ج.م`,
           status: "جديد"
@@ -10880,8 +11482,10 @@ create index if not exists idx_audio_status_cat on public.audio_tracks (status, 
         const category = form.category.value;
         const desc = form.desc.value.trim();
         if (!title || !author || !desc) return;
+        const bookId = "sb-" + Date.now();
         state.submittedBooks.unshift({
-          id: "sb-" + Date.now(),
+          id: bookId,
+          ownerId: state.user.id,
           title,
           author,
           category,
@@ -10891,6 +11495,7 @@ create index if not exists idx_audio_status_cat on public.audio_tracks (status, 
         });
         state.admin.moderation.unshift({
           id: "mod-bk-" + Date.now(),
+          refId: bookId,
           kind: "كتاب",
           content: `${title} — ${author}`,
           reason: "مراجعة كتاب مضاف من مستخدم",
@@ -10906,8 +11511,10 @@ create index if not exists idx_audio_status_cat on public.audio_tracks (status, 
 
       if (type === "submit-seller-product") {
         const priceNum = Number(form.price.value) || 0;
+        const sellerId = "sp-" + Date.now();
         state.sellerProducts.unshift({
-          id: "sp-" + Date.now(),
+          id: sellerId,
+          ownerId: state.user.id,
           name: form.name.value.trim(),
           category: form.category.value,
           priceNum,
@@ -10919,6 +11526,7 @@ create index if not exists idx_audio_status_cat on public.audio_tracks (status, 
         });
         state.admin.moderation.unshift({
           id: "mod-p-" + Date.now(),
+          refId: sellerId,
           kind: "منتج بائع",
           content: `${form.name.value.trim()} (${priceNum} ج.م)`,
           reason: "مراجعة منتج جديد قبل النشر",
@@ -11118,7 +11726,8 @@ create index if not exists idx_audio_status_cat on public.audio_tracks (status, 
       if (type === "save-kids-pin") {
         state.kids.pinEnabled = Boolean(form.enabled.checked);
         const newPin = form.pin.value.trim();
-        if (newPin) state.kids.pinCode = newPin;
+        if (!/^\d{4,6}$/.test(newPin)) { showToast("الرمز يجب أن يكون من 4 إلى 6 أرقام"); return; }
+        state.kids.pinCode = newPin;
         saveState();
         closeModal();
         renderApp();
@@ -11205,6 +11814,9 @@ create index if not exists idx_audio_status_cat on public.audio_tracks (status, 
 
       const isLogin = authViewState.mode === "login";
       const isForgot = authViewState.mode === "forgot";
+
+      const typed = {};
+      root.querySelectorAll("form input[name]").forEach((i) => { typed[`${i.form.id}.${i.name}`] = i.value; });
 
       root.innerHTML = `
         <div class="auth-card">
@@ -11295,6 +11907,11 @@ create index if not exists idx_audio_status_cat on public.audio_tracks (status, 
         </div>
       `;
 
+      root.querySelectorAll("form input[name]").forEach((i) => {
+        const value = typed[`${i.form.id}.${i.name}`];
+        if (value !== undefined) i.value = value;
+      });
+
       root.querySelectorAll("[data-auth-mode]").forEach((btn) => {
         btn.addEventListener("click", () => {
           authViewState.mode = btn.dataset.authMode;
@@ -11322,6 +11939,7 @@ create index if not exists idx_audio_status_cat on public.audio_tracks (status, 
             });
             syncActiveUserIntoState(u);
             authViewState = { mode: "login", error: "", success: "", showPass: false };
+            root.innerHTML = "";
             renderAuthGate();
             renderApp();
             showToast(`أهلًا بك يا ${u.name}`);
@@ -11353,10 +11971,11 @@ create index if not exists idx_audio_status_cat on public.audio_tracks (status, 
                 ? "تم تفعيل حسابك بصلاحية المالك. يمكنك الدخول إلى لوحة الإدارة لربط قاعدة البيانات."
                 : "تم إنشاء حسابك بنجاح، نتمنى لك رحلة مباركة مع القرآن والتزكية.",
               time: "الآن",
-              unread: true
+              read: false
             });
             saveState();
             authViewState = { mode: "login", error: "", success: "", showPass: false };
+            root.innerHTML = "";
             renderAuthGate();
             renderApp();
             showToast("تم إنشاء حسابك بنجاح 🎉");
@@ -11380,6 +11999,7 @@ create index if not exists idx_audio_status_cat on public.audio_tracks (status, 
 
     function syncActiveUserIntoState(u) {
       if (!u) return;
+      switchUserData(u.id);
       state.user = {
         id: u.id,
         name: u.name,
@@ -11393,6 +12013,8 @@ create index if not exists idx_audio_status_cat on public.audio_tracks (status, 
       };
       state.currentRole = u.role || "member";
       state.admin.members = WainiyyaDB.getAllUsersSafe();
+      rolloverDay();
+      document.documentElement.setAttribute("data-theme", state.theme);
       saveState();
     }
 
@@ -11401,7 +12023,17 @@ create index if not exists idx_audio_status_cat on public.audio_tracks (status, 
       const btn = e.target.closest("[data-action]");
       if (!btn) return;
       if (btn.dataset.action === "auth-logout") {
+        saveState();
         WainiyyaDB.logout();
+        closeModal();
+        closeStoryViewer();
+        stopSimulatedAudio();
+        stopSupportCallTimer();
+        if (runtime.audioTickTimer) clearInterval(runtime.audioTickTimer);
+        runtime.audioTickTimer = null;
+        runtime.audioCurrentId = null;
+        runtime.audioIsPlaying = false;
+        renderMiniAudioPlayer();
         authViewState = { mode: "login", error: "", success: "", showPass: false };
         renderAuthGate();
         showToast("تم تسجيل الخروج بنجاح");
@@ -11452,6 +12084,10 @@ create index if not exists idx_audio_status_cat on public.audio_tracks (status, 
     renderApp();
 
     runtime.countdownTimer = setInterval(() => {
+      if (rolloverDay()) {
+        saveState();
+        renderApp();
+      }
       const el = document.getElementById("prayerCountdown");
       if (!el) return;
       const info = getNextPrayerInfo();
