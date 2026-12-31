@@ -1320,50 +1320,151 @@
       background: #131815;
     }
 
-    .qibla-compass {
-      width: 220px;
-      height: 220px;
-      border-radius: 50%;
-      border: 2px solid var(--gold);
-      background: radial-gradient(circle, var(--bg-elevated) 0%, var(--bg-base) 100%);
+    .qibla-compass-wrap {
       position: relative;
-      margin: 12px auto;
+      width: 248px;
+      height: 248px;
+      margin: 14px auto 10px;
       display: grid;
       place-items: center;
-      box-shadow: inset 0 0 24px var(--gold-faint), 0 10px 26px rgba(0, 0, 0, 0.35);
+    }
+
+    .qibla-phone-marker {
+      position: absolute;
+      top: -8px;
+      left: 50%;
+      transform: translateX(-50%);
+      width: 0;
+      height: 0;
+      border-left: 8px solid transparent;
+      border-right: 8px solid transparent;
+      border-top: 14px solid var(--gold-bright);
+      filter: drop-shadow(0 2px 6px rgba(0, 0, 0, 0.45));
+      z-index: 6;
+    }
+
+    .qibla-compass {
+      width: 236px;
+      height: 236px;
+      border-radius: 50%;
+      border: 2.5px solid var(--gold);
+      background:
+        radial-gradient(circle, var(--bg-elevated) 0%, var(--bg-base) 100%);
+      position: relative;
+      display: grid;
+      place-items: center;
+      box-shadow: inset 0 0 26px var(--gold-faint), 0 10px 26px rgba(0, 0, 0, 0.35);
+      transition: border-color 0.25s ease, box-shadow 0.25s ease;
+    }
+
+    .qibla-compass.aligned {
+      border-color: #2ecc71;
+      box-shadow: inset 0 0 28px rgba(46, 204, 113, 0.32), 0 0 26px rgba(46, 204, 113, 0.55);
+    }
+
+    .qibla-dial {
+      position: absolute;
+      inset: 0;
+      border-radius: 50%;
+      will-change: transform;
+      background: repeating-conic-gradient(
+        from -0.75deg,
+        rgba(212, 175, 55, 0.35) 0deg 1.5deg,
+        transparent 1.5deg 15deg
+      );
+      -webkit-mask-image: radial-gradient(circle, transparent 0 86px, #000 87px 116px, transparent 117px);
+      mask-image: radial-gradient(circle, transparent 0 86px, #000 87px 116px, transparent 117px);
+      pointer-events: none;
+    }
+
+    .qibla-dial-labels {
+      position: absolute;
+      inset: 0;
+      border-radius: 50%;
+      will-change: transform;
+      pointer-events: none;
+    }
+
+    .qibla-needle-wrap {
+      position: absolute;
+      inset: 0;
+      display: grid;
+      place-items: center;
+      will-change: transform;
+      pointer-events: none;
+      z-index: 4;
     }
 
     .qibla-needle {
       position: absolute;
-      width: 4px;
-      height: 82px;
-      background: linear-gradient(180deg, var(--gold-bright), var(--gold));
+      width: 5px;
+      height: 86px;
+      background: linear-gradient(180deg, #ffe082, var(--gold));
       border-radius: 999px;
-      transform-origin: bottom center;
       bottom: 50%;
-      left: calc(50% - 2px);
-      transition: transform 0.6s ease;
+      left: calc(50% - 2.5px);
+      box-shadow: 0 0 10px rgba(212, 175, 55, 0.45);
+      transition: background 0.25s ease, box-shadow 0.25s ease;
+    }
+
+    .qibla-compass.aligned .qibla-needle {
+      background: linear-gradient(180deg, #7ef0a6, #2ecc71);
+      box-shadow: 0 0 14px rgba(46, 204, 113, 0.75);
     }
 
     .qibla-needle::before {
       content: "🕋";
       position: absolute;
-      top: -22px;
+      top: -24px;
       left: 50%;
       transform: translateX(-50%);
-      font-size: 1rem;
+      font-size: 1.15rem;
+      line-height: 1;
+    }
+
+    .qibla-center-dot {
+      width: 14px;
+      height: 14px;
+      border-radius: 50%;
+      background: var(--gold);
+      border: 2px solid var(--bg-base);
+      z-index: 5;
+      box-shadow: 0 0 8px rgba(0, 0, 0, 0.45);
     }
 
     .qibla-dir {
       position: absolute;
-      font-size: 0.78rem;
+      font-size: 0.8rem;
       font-weight: 800;
       color: var(--gold);
+      text-shadow: 0 1px 4px rgba(0, 0, 0, 0.5);
     }
-    .qibla-n { top: 8px; left: 50%; transform: translateX(-50%); }
-    .qibla-s { bottom: 8px; left: 50%; transform: translateX(-50%); }
-    .qibla-e { right: 10px; top: 50%; transform: translateY(-50%); }
-    .qibla-w { left: 10px; top: 50%; transform: translateY(-50%); }
+    .qibla-n { top: 10px; left: 50%; transform: translateX(-50%); color: #ff7b7b; }
+    .qibla-s { bottom: 10px; left: 50%; transform: translateX(-50%); }
+    .qibla-e { right: 12px; top: 50%; transform: translateY(-50%); }
+    .qibla-w { left: 12px; top: 50%; transform: translateY(-50%); }
+
+    .qibla-metrics {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 6px;
+      margin: 10px 0 8px;
+    }
+    .qibla-metric {
+      background: var(--bg-elevated);
+      border: 1px solid var(--gold-soft);
+      border-radius: 10px;
+      padding: 6px 4px;
+    }
+    .qibla-metric .val {
+      font-size: 0.92rem;
+      font-weight: 800;
+      color: var(--gold-bright);
+    }
+    .qibla-metric .lbl {
+      font-size: 0.66rem;
+      color: var(--text-secondary);
+    }
 
     .adhkar-check-item {
       display: flex;
@@ -5705,6 +5806,7 @@ create policy "announcements_admin_write" on public.announcements
     }
 
     function openModal(title, bodyHtml) {
+      if (typeof stopQiblaCompass === "function") stopQiblaCompass();
       const root = document.getElementById("modalRoot");
       root.innerHTML = `
         <div class="modal-backdrop" data-action="close-modal-backdrop">
@@ -5722,6 +5824,7 @@ create policy "announcements_admin_write" on public.announcements
     }
 
     function closeModal() {
+      if (typeof stopQiblaCompass === "function") stopQiblaCompass();
       const root = document.getElementById("modalRoot");
       if (root) root.innerHTML = "";
     }
@@ -9418,21 +9521,332 @@ create policy "announcements_admin_write" on public.announcements
     }
 
 
+    const KAABA_COORDS = { lat: 21.422487, lng: 39.826206 };
+    const QIBLA_CITIES = [
+      { id: "cairo", name: "القاهرة", lat: 30.0444, lng: 31.2357 },
+      { id: "alex", name: "الإسكندرية", lat: 31.2001, lng: 29.9187 },
+      { id: "giza", name: "الجيزة", lat: 30.0131, lng: 31.2089 },
+      { id: "mansoura", name: "المنصورة", lat: 31.0409, lng: 31.3785 },
+      { id: "aswan", name: "أسوان", lat: 24.0889, lng: 32.8998 },
+      { id: "makkah", name: "مكة المكرمة", lat: 21.4225, lng: 39.8262 },
+      { id: "madinah", name: "المدينة المنورة", lat: 24.4672, lng: 39.6112 },
+      { id: "riyadh", name: "الرياض", lat: 24.7136, lng: 46.6753 },
+      { id: "jeddah", name: "جدة", lat: 21.4858, lng: 39.1925 },
+      { id: "dubai", name: "دبي", lat: 25.2048, lng: 55.2708 },
+      { id: "amman", name: "عمّان", lat: 31.9454, lng: 35.9284 },
+      { id: "rabat", name: "الرباط", lat: 34.0209, lng: -6.8416 }
+    ];
+
+    const qiblaState = {
+      bearing: 136.1,
+      distanceKm: 1280,
+      locationLabel: "القاهرة (افتراضي)",
+      heading: null,
+      smoothHeading: null,
+      listening: false,
+      hasAbsolute: false,
+      lastEventTs: 0,
+      wasAligned: false,
+      handler: null,
+      absHandler: null,
+      fallbackTimer: null
+    };
+
+    function toRad(d) { return (d * Math.PI) / 180; }
+    function toDeg(r) { return (r * 180) / Math.PI; }
+
+    function calculateQiblaBearing(lat, lng) {
+      const phi1 = toRad(lat);
+      const phi2 = toRad(KAABA_COORDS.lat);
+      const dLng = toRad(KAABA_COORDS.lng - lng);
+      const y = Math.sin(dLng);
+      const x = Math.cos(phi1) * Math.tan(phi2) - Math.sin(phi1) * Math.cos(dLng);
+      return (toDeg(Math.atan2(y, x)) + 360) % 360;
+    }
+
+    function calculateDistanceKm(lat, lng) {
+      const R = 6371;
+      const dLat = toRad(KAABA_COORDS.lat - lat);
+      const dLng = toRad(KAABA_COORDS.lng - lng);
+      const a = Math.sin(dLat / 2) ** 2 +
+        Math.cos(toRad(lat)) * Math.cos(toRad(KAABA_COORDS.lat)) * Math.sin(dLng / 2) ** 2;
+      return Math.round(R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a)));
+    }
+
+    function arabicCompassDir(deg) {
+      const dirs = ["شمال", "شمال شرق", "شرق", "جنوب شرق", "جنوب", "جنوب غرب", "غرب", "شمال غرب"];
+      return dirs[Math.round(((deg % 360) + 360) % 360 / 45) % 8];
+    }
+
+    function normalizeDelta180(deg) {
+      let d = ((deg % 360) + 540) % 360 - 180;
+      return d;
+    }
+
+    function smoothCompassAngle(prev, next, factor = 0.25) {
+      if (prev === null || Number.isNaN(prev)) return next;
+      const delta = normalizeDelta180(next - prev);
+      return (prev + delta * factor + 360) % 360;
+    }
+
+    function getScreenOrientationAngle() {
+      if (window.screen && window.screen.orientation && typeof window.screen.orientation.angle === "number") {
+        return window.screen.orientation.angle;
+      }
+      if (typeof window.orientation === "number") return window.orientation;
+      return 0;
+    }
+
+    function updateQiblaVisuals() {
+      const compass = document.getElementById("qiblaCompass");
+      const dial = document.getElementById("qiblaDial");
+      const labels = document.getElementById("qiblaDialLabels");
+      const needle = document.getElementById("qiblaNeedleWrap");
+      const bearingEl = document.getElementById("qiblaBearingVal");
+      const headingEl = document.getElementById("qiblaHeadingVal");
+      const distEl = document.getElementById("qiblaDistVal");
+      const statusEl = document.getElementById("qiblaStatusBadge");
+      const guideEl = document.getElementById("qiblaGuideText");
+      if (!compass || !needle) return;
+
+      const bearing = qiblaState.bearing;
+      const heading = qiblaState.smoothHeading;
+
+      if (bearingEl) bearingEl.textContent = `${Math.round(bearing)}°`;
+      if (distEl) distEl.textContent = `${qiblaState.distanceKm.toLocaleString("ar-EG")} كم`;
+
+      if (heading === null) {
+        if (dial) dial.style.transform = "rotate(0deg)";
+        if (labels) labels.style.transform = "rotate(0deg)";
+        needle.style.transform = `rotate(${bearing.toFixed(1)}deg)`;
+        if (headingEl) headingEl.textContent = "—";
+        compass.classList.remove("aligned");
+        if (statusEl) {
+          statusEl.textContent = `زاوية القبلة من ${qiblaState.locationLabel}: ${Math.round(bearing)}° ${arabicCompassDir(bearing)}`;
+          statusEl.style.borderColor = "";
+          statusEl.style.color = "";
+        }
+        return;
+      }
+
+      const dialAngle = -heading;
+      const needleAngle = bearing - heading;
+      const diff = normalizeDelta180(needleAngle);
+      const absDiff = Math.abs(diff);
+      const aligned = absDiff <= 5;
+
+      if (dial) dial.style.transform = `rotate(${dialAngle.toFixed(1)}deg)`;
+      if (labels) labels.style.transform = `rotate(${dialAngle.toFixed(1)}deg)`;
+      needle.style.transform = `rotate(${needleAngle.toFixed(1)}deg)`;
+      if (headingEl) headingEl.textContent = `${Math.round(heading)}°`;
+
+      compass.classList.toggle("aligned", aligned);
+      if (aligned && !qiblaState.wasAligned && navigator.vibrate) {
+        try { navigator.vibrate(45); } catch (e) {}
+      }
+      qiblaState.wasAligned = aligned;
+
+      if (statusEl) {
+        if (aligned) {
+          statusEl.textContent = "أنت متجه نحو القبلة الآن ✓";
+          statusEl.style.borderColor = "#2ecc71";
+          statusEl.style.color = "#7ef0a6";
+        } else {
+          const turn = diff > 0 ? "يمينًا" : "يسارًا";
+          statusEl.textContent = `أدِر الهاتف ${turn} بمقدار ${Math.round(absDiff)}°`;
+          statusEl.style.borderColor = "";
+          statusEl.style.color = "";
+        }
+      }
+      if (guideEl) {
+        guideEl.textContent = aligned
+          ? `ما شاء الله! أعلى هاتفك يشير الآن مباشرةً نحو الكعبة المشرفة (${qiblaState.locationLabel}).`
+          : `البوصلة تتحرك تلقائيًا مع اتجاه رأس الهاتف (${qiblaState.hasAbsolute ? "شمال مغناطيسي حقيقي" : "حساس الحركة"}). ضع الهاتف أفقيًا واتبع سهم الكعبة.`;
+      }
+    }
+
+    function applyQiblaCoords(lat, lng, label) {
+      qiblaState.bearing = calculateQiblaBearing(lat, lng);
+      qiblaState.distanceKm = calculateDistanceKm(lat, lng);
+      qiblaState.locationLabel = label;
+      qiblaState.wasAligned = false;
+      updateQiblaVisuals();
+    }
+
+    function handleQiblaOrientation(e, isAbsoluteEvent) {
+      if (!document.getElementById("qiblaCompass")) {
+        stopQiblaCompass();
+        return;
+      }
+      let heading = null;
+      if (typeof e.webkitCompassHeading === "number" && !Number.isNaN(e.webkitCompassHeading)) {
+        heading = e.webkitCompassHeading;
+        qiblaState.hasAbsolute = true;
+      } else if (typeof e.alpha === "number" && !Number.isNaN(e.alpha)) {
+        if (isAbsoluteEvent) qiblaState.hasAbsolute = true;
+        else if (qiblaState.hasAbsolute) return;
+        const screenAngle = getScreenOrientationAngle();
+        heading = (360 - e.alpha + screenAngle) % 360;
+      }
+      if (heading === null) return;
+      qiblaState.lastEventTs = Date.now();
+      qiblaState.heading = heading;
+      qiblaState.smoothHeading = smoothCompassAngle(qiblaState.smoothHeading, heading, 0.25);
+      updateQiblaVisuals();
+    }
+
+    function stopQiblaCompass() {
+      if (qiblaState.fallbackTimer) {
+        clearTimeout(qiblaState.fallbackTimer);
+        qiblaState.fallbackTimer = null;
+      }
+      if (qiblaState.absHandler) {
+        window.removeEventListener("deviceorientationabsolute", qiblaState.absHandler, true);
+        qiblaState.absHandler = null;
+      }
+      if (qiblaState.handler) {
+        window.removeEventListener("deviceorientation", qiblaState.handler, true);
+        qiblaState.handler = null;
+      }
+      qiblaState.listening = false;
+    }
+
+    async function startQiblaCompass(fromUserClick = false) {
+      stopQiblaCompass();
+      const btn = document.getElementById("qiblaSensorBtn");
+      const guideEl = document.getElementById("qiblaGuideText");
+
+      if (typeof window.DeviceOrientationEvent === "undefined") {
+        if (guideEl) guideEl.textContent = "هذا الجهاز/المتصفح لا يدعم حساس البوصلة. يمكنك اختيار مدينتك ومحاذاة أعلى الهاتف مع الشمال يدويًا.";
+        return;
+      }
+
+      if (typeof DeviceOrientationEvent.requestPermission === "function") {
+        if (!fromUserClick) {
+          if (btn) btn.style.display = "inline-flex";
+          if (guideEl) guideEl.textContent = "اضغط «تفعيل بوصلة الهاتف» للسماح للآيفون بقراءة اتجاه الهاتف نحو القبلة.";
+          return;
+        }
+        try {
+          const perm = await DeviceOrientationEvent.requestPermission();
+          if (perm !== "granted") {
+            if (guideEl) guideEl.textContent = "تم رفض إذن حساس الاتجاه. يمكنك تفعيله من إعدادات Safari أو استخدام الاتجاه التقريبي.";
+            return;
+          }
+        } catch (err) {
+          if (guideEl) guideEl.textContent = "تعذر طلب إذن البوصلة. تأكد أن الموقع يعمل عبر HTTPS.";
+          return;
+        }
+      }
+
+      qiblaState.hasAbsolute = false;
+      qiblaState.lastEventTs = 0;
+      qiblaState.listening = true;
+      qiblaState.absHandler = (e) => handleQiblaOrientation(e, true);
+      qiblaState.handler = (e) => handleQiblaOrientation(e, false);
+
+      if ("ondeviceorientationabsolute" in window) {
+        window.addEventListener("deviceorientationabsolute", qiblaState.absHandler, true);
+      }
+      window.addEventListener("deviceorientation", qiblaState.handler, true);
+      if (btn) btn.style.display = "none";
+
+      qiblaState.fallbackTimer = setTimeout(() => {
+        if (!qiblaState.lastEventTs && document.getElementById("qiblaCompass")) {
+          if (guideEl) {
+            guideEl.textContent = "لم يصل بعد قراءة من حساس البوصلة. افتح التطبيق من هاتفك عبر HTTPS وضع الهاتف أفقيًا، أو حرّكه على شكل رقم 8 للمعايرة.";
+          }
+        }
+      }, 2200);
+    }
+
+    function requestQiblaGPS() {
+      const gpsBtn = document.getElementById("qiblaGpsBtn");
+      const guideEl = document.getElementById("qiblaGuideText");
+      if (!navigator.geolocation) {
+        if (guideEl) guideEl.textContent = "المتصفح لا يدعم تحديد الموقع GPS. اختر مدينتك من القائمة.";
+        return;
+      }
+      if (gpsBtn) gpsBtn.textContent = "جاري تحديد موقعك...";
+      navigator.geolocation.getCurrentPosition(
+        (pos) => {
+          applyQiblaCoords(pos.coords.latitude, pos.coords.longitude, "موقعك الحالي (GPS)");
+          if (gpsBtn) gpsBtn.textContent = "تم التحديد ✓ (تحديث)";
+        },
+        () => {
+          if (gpsBtn) gpsBtn.textContent = "تحديد موقعي (GPS)";
+          if (guideEl) guideEl.textContent = "لم نتمكن من قراءة GPS. تأكد من تفعيل الموقع أو اختر مدينتك من القائمة.";
+        },
+        { enableHighAccuracy: true, timeout: 10000, maximumAge: 60000 }
+      );
+    }
+
     function openQiblaModal() {
+      const cityOptions = QIBLA_CITIES.map((c) =>
+        `<option value="${c.id}" ${qiblaState.locationLabel.startsWith(c.name) ? "selected" : ""}>${c.name}</option>`
+      ).join("");
+
       openModal("اتجاه القبلة", `
         <div style="text-align:center;">
-          <div class="qibla-compass" aria-label="بوصلة اتجاه القبلة نحو مكة المكرمة">
-            <span class="qibla-dir qibla-n">ش</span>
-            <span class="qibla-dir qibla-s">ج</span>
-            <span class="qibla-dir qibla-e">شر</span>
-            <span class="qibla-dir qibla-w">غ</span>
-            <div class="qibla-needle" style="transform:rotate(136deg);"></div>
-            <div style="width:12px;height:12px;border-radius:50%;background:var(--gold);z-index:2;"></div>
+          <div class="qibla-compass-wrap">
+            <div class="qibla-phone-marker" title="أعلى الهاتف"></div>
+            <div class="qibla-compass" id="qiblaCompass" aria-label="بوصلة اتجاه القبلة نحو مكة المكرمة">
+              <div class="qibla-dial" id="qiblaDial"></div>
+              <div class="qibla-dial-labels" id="qiblaDialLabels">
+                <span class="qibla-dir qibla-n">ش</span>
+                <span class="qibla-dir qibla-s">ج</span>
+                <span class="qibla-dir qibla-e">شر</span>
+                <span class="qibla-dir qibla-w">غ</span>
+              </div>
+              <div class="qibla-needle-wrap" id="qiblaNeedleWrap">
+                <div class="qibla-needle"></div>
+              </div>
+              <div class="qibla-center-dot"></div>
+            </div>
           </div>
-          <div class="badge mt-2">زاوية القبلة التقريبية من القاهرة: 136° جنوب شرق</div>
-          <p class="text-xs text-secondary mt-2" style="line-height:1.7;">وجّه أعلى الهاتف نحو الشمال، ثم اتبع السهم الذهبي المتجه إلى الكعبة المشرفة.</p>
+
+          <div class="badge" id="qiblaStatusBadge" style="margin:6px auto 4px;padding:6px 12px;font-size:0.82rem;">
+            زاوية القبلة: ${Math.round(qiblaState.bearing)}° ${arabicCompassDir(qiblaState.bearing)}
+          </div>
+
+          <div class="qibla-metrics">
+            <div class="qibla-metric">
+              <div class="val" id="qiblaBearingVal">${Math.round(qiblaState.bearing)}°</div>
+              <div class="lbl">زاوية القبلة</div>
+            </div>
+            <div class="qibla-metric">
+              <div class="val" id="qiblaHeadingVal">${qiblaState.smoothHeading === null ? "—" : Math.round(qiblaState.smoothHeading) + "°"}</div>
+              <div class="lbl">اتجاه الهاتف</div>
+            </div>
+            <div class="qibla-metric">
+              <div class="val" id="qiblaDistVal">${qiblaState.distanceKm.toLocaleString("ar-EG")} كم</div>
+              <div class="lbl">المسافة لمكة</div>
+            </div>
+          </div>
+
+          <div style="display:flex;gap:8px;justify-content:center;flex-wrap:wrap;margin:10px 0;">
+            <button type="button" class="btn btn-primary" id="qiblaSensorBtn" onclick="startQiblaCompass(true)" style="font-size:0.8rem;padding:7px 14px;">
+              🧭 تفعيل بوصلة الهاتف
+            </button>
+            <button type="button" class="btn btn-secondary" id="qiblaGpsBtn" onclick="requestQiblaGPS()" style="font-size:0.8rem;padding:7px 14px;">
+              📍 تحديد موقعي (GPS)
+            </button>
+          </div>
+
+          <div style="margin:8px auto 6px;max-width:260px;">
+            <select class="input-field" aria-label="اختر مدينتك" onchange="const c = QIBLA_CITIES.find(x => x.id === this.value); if (c) applyQiblaCoords(c.lat, c.lng, c.name);" style="text-align:center;font-size:0.82rem;padding:7px 10px;">
+              ${cityOptions}
+            </select>
+          </div>
+
+          <p class="text-xs text-secondary mt-2" id="qiblaGuideText" style="line-height:1.7;">
+            اضغط «تفعيل بوصلة الهاتف» أو «تحديد موقعي (GPS)» ثم ضع الهاتف أفقيًا. للـ iPhone أو المعايرة حرّك الهاتف على شكل رقم 8.
+          </p>
         </div>
       `);
+
+      updateQiblaVisuals();
+      startQiblaCompass(false);
     }
 
     function openAdhkarModal(period = "morning") {
