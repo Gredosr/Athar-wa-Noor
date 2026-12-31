@@ -4,6 +4,14 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <title>وعينية | منصة إسلامية تفاعلية</title>
+  <link rel="manifest" href="./manifest.json" />
+  <link rel="icon" type="image/png" sizes="64x64" href="./favicon.png" />
+  <link rel="apple-touch-icon" sizes="180x180" href="./apple-touch-icon.png" />
+  <meta name="theme-color" content="#0d352a" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="وعينية" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Amiri:ital,wght@0,400;0,700;1,400&family=Cairo:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
@@ -3198,8 +3206,128 @@
       ownerEmails: [],      // ضع إيميلات المالكين لمنحهم صلاحية المالك تلقائيًا
       usersTableKey: "wainiyya_users_db_v1",
       sessionKey: "wainiyya_session_v1",
-      appDataPrefix: "wainiyya_user_data_v1_"
+      appDataPrefix: "wainiyya_user_data_v1_",
+      cachePrefix: "wainiyya_cache_v1_",
+      cacheTtlMinutes: 30,  // تقليل استهلاك Supabase Egress بتخزين القراءات محليًا
+      defaultPageSize: 15,  // جلب عدد محدود في كل صفحة بدل تحميل الجدول كاملًا
+      maxInlineImageKB: 80  // منع رفع صور Base64 ضخمة داخل قاعدة البيانات
     };
+
+    /* =========================================================================
+       إعدادات استعلامات Supabase الموفرة للـ Egress
+       - تحديد الأعمدة المطلوبة فقط (ممنوع select=* في الإنتاج)
+       - أحجام صفحات متوازنة + Cache TTL لكل جدول
+    ========================================================================= */
+    const SUPABASE_SELECT_FIELDS = {
+      users: "id,name,username,avatar_char,role,status,coins,streak_days,pages_today,updated_at",
+      posts: "id,user_id,category,title,body,image_style,likes_count,created_at,updated_at",
+      stories: "id,user_id,text_content,bg_style,expires_at,created_at",
+      reels: "id,user_id,title,caption,poster_url,likes_count,created_at",
+      support_questions: "id,is_anonymous,anon_label,category,question_text,answer_text,assigned_sheikh,created_at,updated_at",
+      books: "id,title,author,category,description,is_paid,price_egp,status,updated_at",
+      products: "id,name,category,price_egp,description,status,updated_at",
+      orders: "id,customer_name,payment_method,coins_used,total_egp,status,created_at",
+      audio_tracks: "id,title,performer,category,duration,audio_url,plays_count,downloads_count,status,updated_at",
+      coins_ledger: "id,reason,amount,tx_type,created_at",
+      announcements: "id,title,body,created_at"
+    };
+
+    const SUPABASE_TABLE_TTL_MIN = {
+      users: 10,
+      posts: 5,
+      stories: 5,
+      reels: 10,
+      support_questions: 5,
+      books: 120,
+      products: 60,
+      orders: 2,
+      audio_tracks: 120,
+      coins_ledger: 15,
+      announcements: 30
+    };
+
+    const SUPABASE_PAGE_SIZE = {
+      users: 25,
+      posts: 15,
+      stories: 20,
+      reels: 8,
+      support_questions: 15,
+      books: 20,
+      products: 20,
+      orders: 20,
+      audio_tracks: 20,
+      coins_ledger: 25,
+      announcements: 10
+    };
+
+    const egressTelemetry = {
+      cacheHits: 0,
+      remoteRequests: 0,
+      dedupedRequests: 0,
+      estimatedBytesSaved: 0,
+      lastSyncByTable: {}
+    };
+    const inflightRequests = new Map();
+
+    function readCacheEntry(key) {
+      try {
+        const raw = localStorage.getItem(APP_CONFIG.cachePrefix + key);
+        if (!raw) return null;
+        const entry = JSON.parse(raw);
+        if (!entry || Date.now() > entry.expiresAt) {
+          localStorage.removeItem(APP_CONFIG.cachePrefix + key);
+          return null;
+        }
+        return entry;
+      } catch (e) {
+        return null;
+      }
+    }
+
+    function writeCacheEntry(key, data, ttlMinutes) {
+      try {
+        const ttl = Math.max(1, Number(ttlMinutes || APP_CONFIG.cacheTtlMinutes || 30));
+        const entry = {
+          data,
+          cachedAt: Date.now(),
+          expiresAt: Date.now() + ttl * 60 * 1000,
+          bytes: JSON.stringify(data).length
+        };
+        localStorage.setItem(APP_CONFIG.cachePrefix + key, JSON.stringify(entry));
+      } catch (e) {
+        // لو امتلأت مساحة المتصفح امسح الكاش الأقدم تلقائيًا
+        clearEgressCache();
+      }
+    }
+
+    function clearEgressCache(prefix = "") {
+      let removed = 0;
+      try {
+        const fullPrefix = APP_CONFIG.cachePrefix + prefix;
+        const keys = [];
+        for (let i = 0; i < localStorage.length; i++) {
+          const k = localStorage.key(i);
+          if (k && k.startsWith(fullPrefix)) keys.push(k);
+        }
+        keys.forEach((k) => { localStorage.removeItem(k); removed++; });
+      } catch (e) {}
+      return removed;
+    }
+
+    function countCacheEntries() {
+      let count = 0;
+      let bytes = 0;
+      try {
+        for (let i = 0; i < localStorage.length; i++) {
+          const k = localStorage.key(i);
+          if (k && k.startsWith(APP_CONFIG.cachePrefix)) {
+            count++;
+            bytes += (localStorage.getItem(k) || "").length;
+          }
+        }
+      } catch (e) {}
+      return { count, bytes };
+    }
 
     function loadAppConfig() {
       try {
@@ -3402,7 +3530,33 @@ create table if not exists public.announcements (
   title text not null,
   body text not null,
   created_at timestamptz default now()
-);`;
+);
+
+-- ============================================================
+-- تحسينات Supabase Egress (فهارس + Delta Sync + سياسة تخزين)
+-- ============================================================
+alter table public.users add column if not exists updated_at timestamptz default now();
+alter table public.posts add column if not exists updated_at timestamptz default now();
+alter table public.support_questions add column if not exists updated_at timestamptz default now();
+alter table public.books add column if not exists updated_at timestamptz default now();
+alter table public.products add column if not exists updated_at timestamptz default now();
+alter table public.audio_tracks add column if not exists updated_at timestamptz default now();
+
+create index if not exists idx_posts_created_at on public.posts (created_at desc);
+create index if not exists idx_posts_updated_at on public.posts (updated_at desc);
+create index if not exists idx_stories_expires_at on public.stories (expires_at desc);
+create index if not exists idx_reels_created_at on public.reels (created_at desc);
+create index if not exists idx_questions_updated_at on public.support_questions (updated_at desc);
+create index if not exists idx_books_status_cat on public.books (status, category);
+create index if not exists idx_products_status_cat on public.products (status, category);
+create index if not exists idx_orders_created_at on public.orders (created_at desc);
+create index if not exists idx_audio_status_cat on public.audio_tracks (status, category);
+
+-- ملاحظة Egress مهمة:
+-- 1) لا تخزن صورًا أو صوتيات بصيغة Base64 داخل أعمدة PostgreSQL.
+-- 2) عند رفع ملفات على Supabase Storage استخدم:
+--    cacheControl: '31536000' (سنة كاملة) لتعمل عبر الـ CDN Cached Egress.
+-- 3) استخدم دائمًا أعمدة محددة (select) + limit/offset بدل select(*).`;
     }
 
     const WainiyyaDB = {
@@ -3531,6 +3685,105 @@ create table if not exists public.announcements (
         try {
           localStorage.setItem(APP_CONFIG_KEY, JSON.stringify(APP_CONFIG));
         } catch (e) {}
+      },
+      getEgressStats() {
+        const cacheInfo = countCacheEntries();
+        return {
+          ...egressTelemetry,
+          cacheEntries: cacheInfo.count,
+          cacheBytes: cacheInfo.bytes
+        };
+      },
+      clearCache(table = "") {
+        return clearEgressCache(table ? `${table}:` : "");
+      },
+      // استعلام Supabase موفر للـ Egress:
+      // - يستخدم select محددة (بدون *)
+      // - Pagination تلقائي (limit + offset)
+      // - TTL Cache في localStorage
+      // - منع تكرار الطلبات المتزامنة (In-flight Deduplication)
+      // - دعم Delta Sync عبر updated_at > since
+      async queryTable(table, { page = 0, limit = null, order = "created_at.desc", filters = {}, since = null, force = false } = {}) {
+        const fields = SUPABASE_SELECT_FIELDS[table];
+        if (!fields) throw new Error(`Unknown table: ${table}`);
+        const pageSize = Math.min(50, Math.max(1, Number(limit || SUPABASE_PAGE_SIZE[table] || APP_CONFIG.defaultPageSize || 15)));
+        const offset = Math.max(0, Number(page) * pageSize);
+        const cacheKey = `${table}:p${page}:l${pageSize}:o${order}:f${JSON.stringify(filters)}:s${since || ""}`;
+
+        if (!force) {
+          const cached = readCacheEntry(cacheKey);
+          if (cached) {
+            egressTelemetry.cacheHits += 1;
+            egressTelemetry.estimatedBytesSaved += cached.bytes || 0;
+            return { data: cached.data, fromCache: true };
+          }
+        }
+
+        if (inflightRequests.has(cacheKey)) {
+          egressTelemetry.dedupedRequests += 1;
+          return inflightRequests.get(cacheKey);
+        }
+
+        const task = (async () => {
+          if (APP_CONFIG.backendMode !== "supabase" || !APP_CONFIG.supabaseUrl || !APP_CONFIG.supabaseAnonKey) {
+            return { data: [], fromCache: false, localMode: true };
+          }
+          const params = new URLSearchParams();
+          params.set("select", fields);
+          params.set("limit", String(pageSize));
+          params.set("offset", String(offset));
+          if (order) params.set("order", order);
+          if (since) params.set("updated_at", `gt.${since}`);
+          Object.entries(filters).forEach(([k, v]) => {
+            if (v !== undefined && v !== null && v !== "") params.set(k, String(v));
+          });
+
+          const url = `${APP_CONFIG.supabaseUrl.replace(/\/$/, "")}/rest/v1/${table}?${params.toString()}`;
+          egressTelemetry.remoteRequests += 1;
+          const res = await fetch(url, {
+            method: "GET",
+            headers: {
+              apikey: APP_CONFIG.supabaseAnonKey,
+              Authorization: `Bearer ${APP_CONFIG.supabaseAnonKey}`,
+              Accept: "application/json",
+              Prefer: "count=planned"
+            }
+          });
+          if (!res.ok) throw new Error(`Supabase query failed (${res.status})`);
+          const data = await res.json();
+          const ttl = SUPABASE_TABLE_TTL_MIN[table] || APP_CONFIG.cacheTtlMinutes;
+          writeCacheEntry(cacheKey, data, ttl);
+          egressTelemetry.lastSyncByTable[table] = new Date().toISOString();
+          return { data, fromCache: false };
+        })();
+
+        inflightRequests.set(cacheKey, task);
+        try {
+          return await task;
+        } finally {
+          inflightRequests.delete(cacheKey);
+        }
+      },
+      // تعديل جزئي (PATCH) يرسل الحقول المتغيرة فقط ولا يُعيد الصف كاملًا لتوفير Egress
+      async patchRow(table, id, changedFields) {
+        clearEgressCache(`${table}:`);
+        if (APP_CONFIG.backendMode !== "supabase" || !APP_CONFIG.supabaseUrl || !APP_CONFIG.supabaseAnonKey) {
+          return { ok: true, localMode: true };
+        }
+        const url = `${APP_CONFIG.supabaseUrl.replace(/\/$/, "")}/rest/v1/${table}?id=eq.${encodeURIComponent(id)}`;
+        egressTelemetry.remoteRequests += 1;
+        const res = await fetch(url, {
+          method: "PATCH",
+          headers: {
+            apikey: APP_CONFIG.supabaseAnonKey,
+            Authorization: `Bearer ${APP_CONFIG.supabaseAnonKey}`,
+            "Content-Type": "application/json",
+            Prefer: "return=minimal"
+          },
+          body: JSON.stringify({ ...changedFields, updated_at: new Date().toISOString() })
+        });
+        if (!res.ok) throw new Error(`Supabase patch failed (${res.status})`);
+        return { ok: true };
       },
       getSqlSchema
     };
@@ -7439,6 +7692,43 @@ create table if not exists public.announcements (
               </div>
             </form>
           </div>
+          <div class="islamic-card mb-3">
+            <div class="flex-between flex-wrap mb-2">
+              <div class="fw-700 text-gold text-sm">مراقبة توفير Supabase Egress</div>
+              <button type="button" class="btn btn-secondary" style="padding:4px 10px;font-size:0.74rem;" data-action="clear-egress-cache">🧹 مسح الكاش المؤقت</button>
+            </div>
+            ${(() => {
+              const st = WainiyyaDB.getEgressStats();
+              const savedKB = (st.estimatedBytesSaved / 1024).toFixed(1);
+              const cacheKB = (st.cacheBytes / 1024).toFixed(1);
+              return `
+                <div class="cards-grid cards-grid-2" style="gap:8px;margin-bottom:10px;">
+                  <div class="stat-box" style="padding:10px;">
+                    <div class="text-xs text-muted">طلبات من الكاش (Hits)</div>
+                    <div class="fw-800 text-gold" style="font-size:1.15rem;">${st.cacheHits}</div>
+                  </div>
+                  <div class="stat-box" style="padding:10px;">
+                    <div class="text-xs text-muted">طلبات فعلية للخادم</div>
+                    <div class="fw-800" style="font-size:1.15rem;">${st.remoteRequests}</div>
+                  </div>
+                  <div class="stat-box" style="padding:10px;">
+                    <div class="text-xs text-muted">بيانات تم توفيرها</div>
+                    <div class="fw-800 text-gold" style="font-size:1.15rem;">${savedKB} KB</div>
+                  </div>
+                  <div class="stat-box" style="padding:10px;">
+                    <div class="text-xs text-muted">الكاش المحلي (${st.cacheEntries} عنصر)</div>
+                    <div class="fw-800" style="font-size:1.15rem;">${cacheKB} KB</div>
+                  </div>
+                </div>
+                <ul class="text-xs text-secondary" style="margin:0;padding-right:18px;line-height:1.7;">
+                  <li>ممنوع <code>select('*')</code> — كل جدول يجلب الأعمدة الضرورية فقط.</li>
+                  <li>Pagination تلقائي (${APP_CONFIG.defaultPageSize} عنصر/صفحة) ومنع تكرار الطلبات المتزامنة.</li>
+                  <li>الـ <code>PATCH</code> يرسل الحقول المتغيرة فقط مع <code>Prefer: return=minimal</code>.</li>
+                  <li>استخدام فهارس <code>updated_at</code> للـ Delta Sync و<code>Cache-Control: public, max-age=31536000</code> للوسائط.</li>
+                </ul>
+              `;
+            })()}
+          </div>
           <div class="islamic-card">
             <div class="flex-between mb-2">
               <div class="fw-700 text-gold text-sm">مخطط الجداول الجاهز (PostgreSQL / Supabase SQL Schema)</div>
@@ -10918,12 +11208,8 @@ create table if not exists public.announcements (
 
       root.innerHTML = `
         <div class="auth-card">
-          <div class="auth-emblem" aria-hidden="true">
-            <svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
-              <rect x="5" y="5" width="14" height="14" rx="1" />
-              <rect x="5" y="5" width="14" height="14" rx="1" transform="rotate(45 12 12)" />
-              <circle cx="12" cy="12" r="3" fill="currentColor" fill-opacity="0.35" />
-            </svg>
+          <div class="auth-emblem" aria-hidden="true" style="overflow:hidden;padding:0;">
+            <img src="./icon-192.png" alt="شعار وعينية" style="width:100%;height:100%;object-fit:cover;display:block;" onerror="this.style.display='none'" />
           </div>
           <h1 class="amiri-font text-gold" style="margin:0;font-size:2rem;">وعينية</h1>
           <p class="text-xs text-secondary" style="margin:4px 0 0;">رفيقك للقرآن والتزكية — بوابة الأعضاء الحقيقية</p>
@@ -11119,6 +11405,10 @@ create table if not exists public.announcements (
         authViewState = { mode: "login", error: "", success: "", showPass: false };
         renderAuthGate();
         showToast("تم تسجيل الخروج بنجاح");
+      } else if (btn.dataset.action === "clear-egress-cache") {
+        const removed = WainiyyaDB.clearCache();
+        renderApp();
+        showToast(`تم مسح ${removed} عنصر من الكاش المؤقت`);
       } else if (btn.dataset.action === "copy-sql-schema") {
         const sql = WainiyyaDB.getSqlSchema();
         if (navigator.clipboard && navigator.clipboard.writeText) {
@@ -11167,6 +11457,12 @@ create table if not exists public.announcements (
       const info = getNextPrayerInfo();
       el.textContent = formatCountdown(info.diffSecs);
     }, 1000);
+    // تسجيل Service Worker لتفعيل التثبيت كتطبيق (PWA) على HTTPS
+    if ("serviceWorker" in navigator && (location.protocol === "https:" || location.hostname === "localhost" || location.hostname === "127.0.0.1")) {
+      window.addEventListener("load", () => {
+        navigator.serviceWorker.register("./sw.js").catch(() => {});
+      });
+    }
   </script>
 </body>
 </html>
