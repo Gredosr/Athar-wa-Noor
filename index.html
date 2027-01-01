@@ -748,6 +748,7 @@
       font-weight: 800;
       color: var(--text-primary);
       margin: 3px 0;
+          white-space: nowrap;
     }
 
     .prayer-item.next .prayer-name,
@@ -4317,9 +4318,13 @@ create policy "announcements_admin_write" on public.announcements
     ];
 
     const RECITERS = [
-      { id: "afasy", name: "مشاري راشد العفاسي" },
-      { id: "abdulbasit", name: "عبد الباسط عبد الصمد" },
-      { id: "husary", name: "محمود خليل الحصري" }
+      { id: "afasy", name: "مشاري راشد العفاسي", folder: "Alafasy_128kbps" },
+      { id: "abdulbasit", name: "عبد الباسط عبد الصمد", folder: "Abdul_Basit_Murattal_192kbps" },
+      { id: "husary", name: "محمود خليل الحصري", folder: "Husary_128kbps" },
+      { id: "minshawi", name: "محمد صديق المنشاوي", folder: "Minshawy_Murattal_128kbps" },
+      { id: "maher", name: "ماهر المعيقلي", folder: "MaherAlMuaiqly128kbps" },
+      { id: "dosari", name: "ياسر الدوسري", folder: "Yasser_Ad-Dussary_128kbps" },
+      { id: "sudais", name: "عبد الرحمن السديس", folder: "Abdurrahmaan_As-Sudais_192kbps" }
     ];
 
     const DHIKR_OPTIONS = [
@@ -4330,13 +4335,78 @@ create policy "announcements_admin_write" on public.announcements
       { id: "salawat", label: "اللَّهُمَّ صَلِّ وَسَلِّمْ عَلَى نَبِيِّنَا مُحَمَّدٍ", target: 100 }
     ];
 
-    const PRAYER_TIMES = [
-      { id: "fajr", name: "الفجر", hour: 5, minute: 18, display: "05:18 ص" },
-      { id: "dhuhr", name: "الظهر", hour: 12, minute: 2, display: "12:02 م" },
-      { id: "asr", name: "العصر", hour: 14, minute: 49, display: "02:49 م" },
-      { id: "maghrib", name: "المغرب", hour: 17, minute: 7, display: "05:07 م" },
-      { id: "isha", name: "العشاء", hour: 18, minute: 30, display: "06:30 م" }
-    ];
+    // حساب مواقيت الصلاة فلكيًا بدون إنترنت (الهيئة المصرية العامة للمساحة: الفجر 19.5°، العشاء 17.5°)
+    function _d2r(d) { return (d * Math.PI) / 180; }
+    function _r2d(r) { return (r * 180) / Math.PI; }
+    function _fixAngle(a) { return a - 360 * Math.floor(a / 360); }
+    function _fixHour(a) { return a - 24 * Math.floor(a / 24); }
+    function _julianDate(y, m, d) {
+      if (m <= 2) { y -= 1; m += 12; }
+      const A = Math.floor(y / 100);
+      const B = 2 - A + Math.floor(A / 4);
+      return Math.floor(365.25 * (y + 4716)) + Math.floor(30.6001 * (m + 1)) + d + B - 1524.5;
+    }
+    function _sunPosition(jd) {
+      const D = jd - 2451545.0;
+      const g = _fixAngle(357.529 + 0.98560028 * D);
+      const q = _fixAngle(280.459 + 0.98564736 * D);
+      const L = _fixAngle(q + 1.915 * Math.sin(_d2r(g)) + 0.020 * Math.sin(_d2r(2 * g)));
+      const e = 23.439 - 0.00000036 * D;
+      const RA = _fixHour(_r2d(Math.atan2(Math.cos(_d2r(e)) * Math.sin(_d2r(L)), Math.cos(_d2r(L)))) / 15);
+      return {
+        decl: _r2d(Math.asin(Math.sin(_d2r(e)) * Math.sin(_d2r(L)))),
+        eqt: q / 15 - RA
+      };
+    }
+    function formatArabic12h(hour24, minute) {
+      const isPm = hour24 >= 12;
+      const h12 = hour24 % 12 === 0 ? 12 : hour24 % 12;
+      return `${String(h12).padStart(2, "0")}:${String(minute).padStart(2, "0")} ${isPm ? "م" : "ص"}`;
+    }
+    function computePrayerTimes(date = new Date(), lat = 30.0444, lng = 31.2357, tzHours = null) {
+      const tz = tzHours === null ? -date.getTimezoneOffset() / 60 : tzHours;
+      const jd = _julianDate(date.getFullYear(), date.getMonth() + 1, date.getDate()) - lng / (15 * 24);
+      const sp = (t) => _sunPosition(jd + t);
+      const midDay = (t) => _fixHour(12 - sp(t).eqt);
+      const sunAngleTime = (angle, t, ccw) => {
+        const decl = sp(t).decl;
+        const noon = midDay(t);
+        const cosH = (-Math.sin(_d2r(angle)) - Math.sin(_d2r(decl)) * Math.sin(_d2r(lat))) /
+                     (Math.cos(_d2r(decl)) * Math.cos(_d2r(lat)));
+        const h = _r2d(Math.acos(Math.max(-1, Math.min(1, cosH)))) / 15;
+        return noon + (ccw ? -h : h);
+      };
+      const asrTime = (factor, t) => {
+        const decl = sp(t).decl;
+        const angle = -_r2d(Math.atan(1 / (factor + Math.tan(_d2r(Math.abs(lat - decl))))));
+        return sunAngleTime(angle, t, false);
+      };
+      const toHM = (h) => {
+        const totalMin = Math.round(_fixHour(h + tz - lng / 15) * 60);
+        return { hour: Math.floor(totalMin / 60) % 24, minute: totalMin % 60 };
+      };
+      const raw = [
+        { id: "fajr", name: "الفجر", ...toHM(sunAngleTime(19.5, 5 / 24, true)) },
+        { id: "dhuhr", name: "الظهر", ...toHM(midDay(12 / 24)) },
+        { id: "asr", name: "العصر", ...toHM(asrTime(1, 13 / 24)) },
+        { id: "maghrib", name: "المغرب", ...toHM(sunAngleTime(0.833, 18 / 24, false)) },
+        { id: "isha", name: "العشاء", ...toHM(sunAngleTime(17.5, 18 / 24, false)) }
+      ];
+      return raw.map((p) => ({ ...p, display: formatArabic12h(p.hour, p.minute) }));
+    }
+    let prayerLocation = { lat: 30.0444, lng: 31.2357, label: "القاهرة" };
+    let prayerCacheDate = "";
+    let PRAYER_TIMES = computePrayerTimes(new Date(), prayerLocation.lat, prayerLocation.lng);
+    prayerCacheDate = `${new Date().getFullYear()}-${new Date().getMonth() + 1}-${new Date().getDate()}`;
+    function ensureTodayPrayerTimes() {
+      const d = new Date();
+      const k = `${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()}`;
+      if (k !== prayerCacheDate) {
+        PRAYER_TIMES = computePrayerTimes(d, prayerLocation.lat, prayerLocation.lng);
+        prayerCacheDate = k;
+      }
+      return PRAYER_TIMES;
+    }
 
     const DAILY_DUAS = [
       {
@@ -5746,6 +5816,7 @@ create policy "announcements_admin_write" on public.announcements
     }
 
     function getNextPrayerInfo() {
+      ensureTodayPrayerTimes();
       const now = new Date();
       const nowSecs = now.getHours() * 3600 + now.getMinutes() * 60 + now.getSeconds();
       for (const p of PRAYER_TIMES) {
@@ -5872,11 +5943,138 @@ create policy "announcements_admin_write" on public.announcements
       renderApp();
     }
 
+    let quranAudioEl = null;
+    let quranPreloadEl = null;
+
+    function getAyahAudioUrl(reciterId, surahId, ayahNum) {
+      const rec = RECITERS.find((r) => r.id === reciterId) || RECITERS[0];
+      const sss = String(surahId).padStart(3, "0");
+      const aaa = String(ayahNum).padStart(3, "0");
+      return `https://everyayah.com/data/${rec.folder}/${sss}${aaa}.mp3`;
+    }
+
     function stopSimulatedAudio() {
       runtime.isPlaying = false;
+      runtime.isAudioLoading = false;
       if (runtime.audioTimer) {
         clearInterval(runtime.audioTimer);
         runtime.audioTimer = null;
+      }
+      if (quranAudioEl) {
+        try {
+          quranAudioEl.onended = null;
+          quranAudioEl.onerror = null;
+          quranAudioEl.onplaying = null;
+          quranAudioEl.pause();
+          quranAudioEl.src = "";
+        } catch (e) {}
+      }
+      if (quranPreloadEl) {
+        try { quranPreloadEl.src = ""; } catch (e) {}
+        quranPreloadEl = null;
+      }
+    }
+
+    function getNextAyahIndexForRepeat(surah) {
+      if (runtime.repeatMode === "ayah") {
+        return runtime.playingAyahIndex;
+      }
+      if (runtime.repeatMode === "range") {
+        const nextIdx = runtime.playingAyahIndex + 1;
+        const nextA = surah.ayahs[nextIdx];
+        if (!nextA || nextA.n > Number(runtime.rangeTo)) {
+          const startIdx = surah.ayahs.findIndex((a) => a.n >= Number(runtime.rangeFrom));
+          return startIdx >= 0 ? startIdx : 0;
+        }
+        return nextIdx;
+      }
+      const nextIdx = runtime.playingAyahIndex + 1;
+      if (nextIdx >= surah.ayahs.length) {
+        return runtime.repeatMode === "surah" ? 0 : -1;
+      }
+      return nextIdx;
+    }
+
+    function playCurrentQuranAyah(sid) {
+      const surah = SURAHS.find((s) => s.id === sid);
+      if (!surah || !runtime.isPlaying || state.selectedSurahId !== sid) {
+        stopSimulatedAudio();
+        return;
+      }
+      const ayahObj = surah.ayahs[runtime.playingAyahIndex];
+      if (!ayahObj) {
+        stopSimulatedAudio();
+        renderApp();
+        return;
+      }
+
+      if (!quranAudioEl) {
+        quranAudioEl = new Audio();
+        quranAudioEl.preload = "auto";
+      }
+
+      const url = getAyahAudioUrl(state.reciterId, sid, ayahObj.n);
+      runtime.isAudioLoading = true;
+      renderApp();
+
+      const vp = document.getElementById("reelsViewport");
+      if (vp && runtime.isPlaying) {
+        vp.scrollTo({ top: runtime.playingAyahIndex * vp.clientHeight, behavior: "smooth" });
+      }
+
+      quranAudioEl.onplaying = () => {
+        runtime.isAudioLoading = false;
+        const statusEl = document.getElementById("quranAudioStatus");
+        if (statusEl && runtime.isPlaying) {
+          const rec = RECITERS.find((r) => r.id === state.reciterId) || RECITERS[0];
+          statusEl.textContent = `يُتلى الآن: الآية ${ayahObj.n} • ${rec.name}`;
+        }
+      };
+
+      quranAudioEl.onended = () => {
+        if (!runtime.isPlaying || state.selectedSurahId !== sid) {
+          stopSimulatedAudio();
+          return;
+        }
+        const nextIdx = getNextAyahIndexForRepeat(surah);
+        if (nextIdx === -1) {
+          stopSimulatedAudio();
+          runtime.playingAyahIndex = 0;
+          showToast("انتهت تلاوة السورة");
+          renderApp();
+          return;
+        }
+        if (runtime.repeatMode === "surah" && nextIdx === 0 && runtime.playingAyahIndex === surah.ayahs.length - 1) {
+          showToast("إعادة السورة من البداية");
+        }
+        runtime.playingAyahIndex = nextIdx;
+        playCurrentQuranAyah(sid);
+      };
+
+      quranAudioEl.onerror = () => {
+        if (!runtime.isPlaying) return;
+        stopSimulatedAudio();
+        showToast("تعذر تحميل صوت الآية — تحقق من الاتصال بالإنترنت");
+        renderApp();
+      };
+
+      quranAudioEl.src = url;
+      quranAudioEl.play().catch((err) => {
+        if (!runtime.isPlaying) return;
+        if (err && err.name === "AbortError") return;
+        stopSimulatedAudio();
+        showToast("اضغط «استماع بصوت الشيخ» مرة أخرى لتشغيل الصوت");
+        renderApp();
+      });
+
+      // تحميل مسبق للآية التالية لتشغيل متصل بلا انقطاع
+      const preloadIdx = getNextAyahIndexForRepeat(surah);
+      if (preloadIdx >= 0 && surah.ayahs[preloadIdx] && preloadIdx !== runtime.playingAyahIndex) {
+        try {
+          quranPreloadEl = new Audio();
+          quranPreloadEl.preload = "auto";
+          quranPreloadEl.src = getAyahAudioUrl(state.reciterId, sid, surah.ayahs[preloadIdx].n);
+        } catch (e) {}
       }
     }
 
@@ -6050,7 +6248,7 @@ create policy "announcements_admin_write" on public.announcements
             <div class="flex-between flex-wrap">
               <div>
                 <div class="fw-700 text-gold">الصلاة القادمة: ${escapeHtml(nextInfo.prayer.name)}</div>
-                <div class="text-xs text-secondary">بتوقيت القاهرة (جدول تجريبي)</div>
+                <div class="text-xs text-secondary">بتوقيت ${escapeHtml(prayerLocation.label)} (حساب فلكي حي)</div>
               </div>
               <div class="flex-row">
                 <div class="badge" style="font-size:0.9rem;padding:5px 12px;" id="prayerCountdown">${formatCountdown(nextInfo.diffSecs)}</div>
@@ -6444,13 +6642,13 @@ create policy "announcements_admin_write" on public.announcements
           <!-- شريط التلاوة وخيارات التكرار (آية / نطاق / سورة) -->
           <div class="audio-bar">
             <button class="btn btn-primary" data-action="toggle-audio" data-surah="${surah.id}">
-              ${runtime.isPlaying ? "⏸ إيقاف" : "▶ استماع (محاكاة)"}
+              ${runtime.isPlaying ? "⏸ إيقاف التلاوة" : "▶ استماع بصوت الشيخ"}
             </button>
             <select class="select-field" style="width:auto;min-width:160px;padding:6px 10px;" data-change="change-reciter" aria-label="اختر القارئ">
               ${RECITERS.map((r) => `<option value="${r.id}" ${state.reciterId === r.id ? "selected" : ""}>${escapeHtml(r.name)}</option>`).join("")}
             </select>
-            <span class="text-xs text-muted" style="margin-right:auto;">
-              ${runtime.isPlaying ? `يُتلى الآن: الآية ${surah.ayahs[playingIdx]?.n ?? minA}` : "اسحب لأعلى ولأسفل للتنقل"}
+            <span class="text-xs text-muted" id="quranAudioStatus" style="margin-right:auto;">
+              ${runtime.isPlaying ? (runtime.isAudioLoading ? `جاري تحميل الآية ${surah.ayahs[playingIdx]?.n ?? minA}...` : `يُتلى الآن: الآية ${surah.ayahs[playingIdx]?.n ?? minA}`) : "اسحب لأعلى ولأسفل للتنقل"}
             </span>
             <div class="repeat-controls">
               <span class="text-xs text-gold fw-700">التكرار:</span>
@@ -9670,6 +9868,10 @@ create policy "announcements_admin_write" on public.announcements
       qiblaState.distanceKm = calculateDistanceKm(lat, lng);
       qiblaState.locationLabel = label;
       qiblaState.wasAligned = false;
+      prayerLocation = { lat, lng, label: label.replace(/\s*\(GPS\)/g, "").trim() || "موقعك" };
+      prayerCacheDate = "";
+      ensureTodayPrayerTimes();
+      if (state.activeTab === "home" && typeof renderHomeView === "function") renderHomeView();
       updateQiblaVisuals();
     }
 
@@ -10466,44 +10668,17 @@ create policy "announcements_admin_write" on public.announcements
             const fromIdx = surah.ayahs.findIndex((a) => a.n >= Number(runtime.rangeFrom));
             runtime.playingAyahIndex = fromIdx >= 0 ? fromIdx : 0;
           } else {
+            // ابدأ من الآية الظاهرة أمامك الآن في وضع الريلز إن أمكن
+            const vp = document.getElementById("reelsViewport");
+            if (vp && vp.clientHeight > 0) {
+              const visIdx = Math.round(vp.scrollTop / vp.clientHeight);
+              if (visIdx >= 0 && visIdx < surah.ayahs.length) {
+                runtime.playingAyahIndex = visIdx;
+              }
+            }
             runtime.playingAyahIndex = Math.min(runtime.playingAyahIndex, surah.ayahs.length - 1);
           }
-          renderApp();
-          runtime.audioTimer = setInterval(() => {
-            if (!runtime.isPlaying || state.selectedSurahId !== sid) {
-              stopSimulatedAudio();
-              return;
-            }
-            if (runtime.repeatMode === "ayah") {
-              showToast(`إعادة الآية ${surah.ayahs[runtime.playingAyahIndex]?.n ?? 1}`);
-            } else if (runtime.repeatMode === "range") {
-              const nextIdx = runtime.playingAyahIndex + 1;
-              const nextA = surah.ayahs[nextIdx];
-              if (!nextA || nextA.n > Number(runtime.rangeTo)) {
-                const startIdx = surah.ayahs.findIndex((a) => a.n >= Number(runtime.rangeFrom));
-                runtime.playingAyahIndex = startIdx >= 0 ? startIdx : 0;
-              } else {
-                runtime.playingAyahIndex = nextIdx;
-              }
-            } else {
-              runtime.playingAyahIndex += 1;
-              if (runtime.playingAyahIndex >= surah.ayahs.length) {
-                if (runtime.repeatMode === "surah") {
-                  runtime.playingAyahIndex = 0;
-                  showToast("إعادة السورة من البداية");
-                } else {
-                  stopSimulatedAudio();
-                  runtime.playingAyahIndex = 0;
-                  showToast("انتهت التلاوة التجريبية للسورة");
-                }
-              }
-            }
-            renderApp();
-            const vp = document.getElementById("reelsViewport");
-            if (vp && runtime.isPlaying) {
-              vp.scrollTo({ top: runtime.playingAyahIndex * vp.clientHeight, behavior: "smooth" });
-            }
-          }, 2800);
+          playCurrentQuranAyah(sid);
         }
         return;
       }
@@ -11771,6 +11946,9 @@ create policy "announcements_admin_write" on public.announcements
         saveState();
         const rec = RECITERS.find((r) => r.id === state.reciterId);
         showToast(`تم اختيار القارئ: ${rec ? rec.name : ""}`);
+        if (runtime.isPlaying && state.selectedSurahId) {
+          playCurrentQuranAyah(state.selectedSurahId);
+        }
       }
     });
 
