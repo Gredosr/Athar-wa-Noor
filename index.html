@@ -3289,6 +3289,7 @@
   <!-- حاوية التنبيهات السريعة (Toasts) -->
   <div id="toastRoot" class="toast-container" aria-live="polite"></div>
 
+  <script src="./config.js"></script>
   <script>
     /* =========================================================================
        1. البيانات المرجعية العربية الإسلامية الواقعية (Real Arabic Seed Data)
@@ -3435,12 +3436,20 @@
     function loadAppConfig() {
       try {
         const raw = localStorage.getItem(APP_CONFIG_KEY);
-        if (!raw) return { ...DEFAULT_APP_CONFIG };
-        return { ...DEFAULT_APP_CONFIG, ...JSON.parse(raw) };
+        if (!raw) return withFileConfig({ ...DEFAULT_APP_CONFIG });
+        return withFileConfig({ ...DEFAULT_APP_CONFIG, ...JSON.parse(raw) });
       } catch (e) {
         return { ...DEFAULT_APP_CONFIG };
       }
     }
+    function withFileConfig(cfg) {
+      const file = window.WAINIYYA_CONFIG || {};
+      if (file.supabaseUrl && file.supabaseAnonKey) {
+        return { ...cfg, backendMode: "supabase", supabaseUrl: file.supabaseUrl, supabaseAnonKey: file.supabaseAnonKey };
+      }
+      return cfg;
+    }
+
     const APP_CONFIG = loadAppConfig();
 
     async function hashPassword(password, salt) {
@@ -3493,17 +3502,18 @@
     }
 
     function getSqlSchema() {
-      return `-- =====================================================================
--- قاعدة بيانات تطبيق «وعينية» (PostgreSQL / Supabase Auth + Strict RLS)
--- آمنة للاستخدام مباشرة مع المفتاح العام (anon key) بدون كشف بيانات الأعضاء
--- الصق هذا الملف بالكامل في: Supabase -> SQL Editor -> Run
+      return String.raw`-- =====================================================================
+-- وعينية: قاعدة البيانات (Supabase: PostgreSQL + Auth + RLS)
+-- الصق الملف كاملًا في: Supabase -> SQL Editor -> Run
+-- يمكن تشغيله أكثر من مرة بأمان (بما في ذلك فوق النسخة القديمة).
+-- بعد إنشاء حسابك من التطبيق شغّل السطر التالي مرة واحدة (غيّر اسم المستخدم):
+--   update public.users set role = 'owner' where username = 'your_username';
 -- =====================================================================
+begin;
 
 create extension if not exists "pgcrypto";
 
--- ---------------------------------------------------------------------
--- 1) الجداول الأساسية (مرتبطة بـ auth.users بدون password_hash)
--- ---------------------------------------------------------------------
+-- 1) الجداول ---------------------------------------------------------
 create table if not exists public.users (
   id uuid primary key references auth.users(id) on delete cascade,
   name text not null,
@@ -3520,6 +3530,7 @@ create table if not exists public.users (
   created_at timestamptz default now(),
   updated_at timestamptz default now()
 );
+alter table public.users add column if not exists warnings integer not null default 0;
 
 create table if not exists public.posts (
   id uuid primary key default gen_random_uuid(),
@@ -3533,23 +3544,26 @@ create table if not exists public.posts (
   updated_at timestamptz default now()
 );
 
+create table if not exists public.comments (
+  id uuid primary key default gen_random_uuid(),
+  post_id uuid not null references public.posts(id) on delete cascade,
+  user_id uuid not null references public.users(id) on delete cascade,
+  body text not null check (length(body) between 1 and 2000),
+  created_at timestamptz default now()
+);
+
+create table if not exists public.likes (
+  target_id uuid not null,
+  user_id uuid not null references public.users(id) on delete cascade,
+  primary key (target_id, user_id)
+);
+
 create table if not exists public.stories (
   id uuid primary key default gen_random_uuid(),
   user_id uuid not null references public.users(id) on delete cascade,
   text_content text not null,
   bg_style text,
   expires_at timestamptz default (now() + interval '24 hours'),
-  created_at timestamptz default now()
-);
-
-create table if not exists public.reels (
-  id uuid primary key default gen_random_uuid(),
-  user_id uuid not null references public.users(id) on delete cascade,
-  title text not null,
-  caption text,
-  video_url text not null,
-  poster_url text,
-  likes_count integer default 0,
   created_at timestamptz default now()
 );
 
@@ -3567,15 +3581,6 @@ create table if not exists public.support_questions (
   answered_at timestamptz
 );
 
-create table if not exists public.psych_messages (
-  id uuid primary key default gen_random_uuid(),
-  user_id uuid not null references public.users(id) on delete cascade,
-  mode text not null check (mode in ('named','anonymous')) default 'anonymous',
-  sender text not null check (sender in ('user','supporter')),
-  message_text text not null,
-  created_at timestamptz default now()
-);
-
 create table if not exists public.books (
   id uuid primary key default gen_random_uuid(),
   submitted_by uuid references public.users(id) on delete set null,
@@ -3589,6 +3594,7 @@ create table if not exists public.books (
   created_at timestamptz default now(),
   updated_at timestamptz default now()
 );
+alter table public.books add column if not exists cover_bg text;
 
 create table if not exists public.products (
   id uuid primary key default gen_random_uuid(),
@@ -3601,6 +3607,8 @@ create table if not exists public.products (
   created_at timestamptz default now(),
   updated_at timestamptz default now()
 );
+alter table public.products add column if not exists icon text;
+alter table public.products add column if not exists tag text;
 
 create table if not exists public.orders (
   id text primary key,
@@ -3615,30 +3623,7 @@ create table if not exists public.orders (
   items_json jsonb not null,
   created_at timestamptz default now()
 );
-
-create table if not exists public.audio_tracks (
-  id uuid primary key default gen_random_uuid(),
-  submitted_by uuid references public.users(id) on delete set null,
-  title text not null,
-  performer text not null,
-  category text not null,
-  duration text,
-  audio_url text,
-  plays_count integer default 0,
-  downloads_count integer default 0,
-  status text not null default 'pending' check (status in ('pending','approved','rejected')),
-  created_at timestamptz default now(),
-  updated_at timestamptz default now()
-);
-
-create table if not exists public.coins_ledger (
-  id uuid primary key default gen_random_uuid(),
-  user_id uuid not null references public.users(id) on delete cascade,
-  reason text not null,
-  amount integer not null,
-  tx_type text not null check (tx_type in ('earn','spend')),
-  created_at timestamptz default now()
-);
+create sequence if not exists public.order_number_seq start 1001;
 
 create table if not exists public.announcements (
   id uuid primary key default gen_random_uuid(),
@@ -3648,324 +3633,346 @@ create table if not exists public.announcements (
   created_at timestamptz default now()
 );
 
--- ---------------------------------------------------------------------
--- 2) فهارس الأداء وتوفير Supabase Egress
--- ---------------------------------------------------------------------
+create table if not exists public.reports (
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid not null references public.users(id) on delete cascade,
+  kind text not null,
+  target_id text,
+  reason text not null check (length(reason) between 1 and 2000),
+  status text not null default 'pending' check (status in ('pending','approved','removed')),
+  created_at timestamptz default now()
+);
+
+-- محادثة الدعم: لا وصول مباشر للجدولين إطلاقًا، كل شيء عبر الدوال بالأسفل
+create table if not exists public.support_threads (
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid not null references public.users(id) on delete cascade,
+  mode text not null check (mode in ('named','anonymous')),
+  anon_label text,
+  urgent boolean not null default false,
+  waiting boolean not null default true,
+  last_at timestamptz not null default now(),
+  unique (user_id, mode)
+);
+create table if not exists public.support_messages (
+  id bigserial primary key,
+  thread_id uuid not null references public.support_threads(id) on delete cascade,
+  from_staff boolean not null default false,
+  staff_id uuid references public.users(id) on delete set null,
+  body text not null check (length(body) between 1 and 2000),
+  created_at timestamptz not null default now()
+);
+create index if not exists idx_support_messages_thread on public.support_messages (thread_id, id);
+
 create index if not exists idx_posts_created_at on public.posts (created_at desc);
-create index if not exists idx_posts_updated_at on public.posts (updated_at desc);
+create index if not exists idx_comments_post on public.comments (post_id, created_at);
 create index if not exists idx_stories_expires_at on public.stories (expires_at desc);
-create index if not exists idx_reels_created_at on public.reels (created_at desc);
-create index if not exists idx_questions_updated_at on public.support_questions (updated_at desc);
-create index if not exists idx_psych_user_created on public.psych_messages (user_id, created_at asc);
-create index if not exists idx_books_status_cat on public.books (status, category);
-create index if not exists idx_products_status_cat on public.products (status, category);
+create index if not exists idx_questions_created on public.support_questions (created_at desc);
 create index if not exists idx_orders_user_created on public.orders (user_id, created_at desc);
-create index if not exists idx_audio_status_cat on public.audio_tracks (status, category);
-create index if not exists idx_ledger_user_created on public.coins_ledger (user_id, created_at desc);
 
--- ---------------------------------------------------------------------
--- 3) دوال الصلاحيات الآمنة (SECURITY DEFINER لمنع recursion في RLS)
--- ---------------------------------------------------------------------
-create or replace function public.my_role()
-returns text
-language sql
-stable
-security definer
-set search_path = public
-as $$
-  select role from public.users where id = auth.uid();
+-- 2) دوال الصلاحيات --------------------------------------------------
+create or replace function public.my_role() returns text
+language sql stable security definer set search_path = public as $$
+  select role from public.users where id = auth.uid() and status = 'active';
+$$;
+create or replace function public.is_admin() returns boolean
+language sql stable security definer set search_path = public as $$
+  select coalesce(public.my_role() in ('owner','moderator'), false);
+$$;
+create or replace function public.is_staff() returns boolean
+language sql stable security definer set search_path = public as $$
+  select coalesce(public.my_role() in ('owner','moderator','sheikh'), false);
+$$;
+create or replace function public.is_active() returns boolean
+language sql stable security definer set search_path = public as $$
+  select exists (select 1 from public.users where id = auth.uid() and status = 'active');
 $$;
 
-create or replace function public.is_admin()
-returns boolean
-language sql
-stable
-security definer
-set search_path = public
-as $$
-  select coalesce(public.my_role() in ('owner', 'moderator'), false);
-$$;
-
-create or replace function public.is_staff()
-returns boolean
-language sql
-stable
-security definer
-set search_path = public
-as $$
-  select coalesce(public.my_role() in ('owner', 'moderator', 'sheikh'), false);
-$$;
-
--- دالة مساعدة لتسجيل الدخول باسم المستخدم أو الإيميل أو رقم الهاتف
--- تُرجع الإيميل الداخلي لـ Supabase Auth فقط بدون كشف جدول users للعامة
-create or replace function public.resolve_login_email(p_identifier text)
-returns text
-language sql
-stable
-security definer
-set search_path = public, auth
-as $$
-  select au.email
-  from public.users u
-  join auth.users au on au.id = u.id
-  where lower(u.username) = lower(trim(regexp_replace(p_identifier, '^@+', '')))
-     or (u.email is not null and lower(u.email) = lower(trim(p_identifier)))
-     or (u.phone is not null and u.phone = regexp_replace(trim(p_identifier), '[\\s\\-()]', '', 'g'))
+-- الدخول باسم المستخدم/الهاتف: تُرجع فقط العنوان الداخلي للحسابات المسجلة بدون بريد.
+-- أصحاب البريد الحقيقي يدخلون ببريدهم، فلا يستطيع أحد استخراج بريد عضو آخر.
+create or replace function public.resolve_login_email(p_identifier text) returns text
+language sql stable security definer set search_path = public, auth as $$
+  select au.email::text
+  from public.users u join auth.users au on au.id = u.id
+  where (lower(u.username) = lower(trim(regexp_replace(p_identifier, '^@+', '')))
+     or (u.phone is not null and u.phone = regexp_replace(trim(p_identifier), '[\s\-()]', '', 'g')))
+    and au.email like '%@users.wainiyya.local'
   limit 1;
 $$;
 
-revoke all on function public.resolve_login_email(text) from public;
-grant execute on function public.resolve_login_email(text) to anon, authenticated;
+create or replace function public.signup_conflict(p_username text, p_phone text) returns text
+language sql stable security definer set search_path = public as $$
+  select case
+    when exists (select 1 from public.users where lower(username) = lower(p_username)) then 'username'
+    when coalesce(p_phone, '') <> '' and exists (select 1 from public.users where phone = p_phone) then 'phone'
+    else '' end;
+$$;
 
--- دالة إنشاء ملف العضو تلقائيًا عند التسجيل عبر Supabase Auth
-create or replace function public.handle_new_auth_user()
-returns trigger
-language plpgsql
-security definer
-set search_path = public
-as $$
+create or replace function public.handle_new_auth_user() returns trigger
+language plpgsql security definer set search_path = public as $$
 declare
-  v_name text := coalesce(new.raw_user_meta_data->>'name', 'عضو وعينية');
+  v_name text := left(coalesce(nullif(trim(new.raw_user_meta_data->>'name'), ''), 'عضو وعينية'), 80);
   v_username text := lower(coalesce(new.raw_user_meta_data->>'username', 'user_' || substr(replace(new.id::text, '-', ''), 1, 8)));
-  v_email text := nullif(trim(coalesce(new.raw_user_meta_data->>'contact_email', '')), '');
-  v_phone text := nullif(trim(coalesce(new.raw_user_meta_data->>'phone', '')), '');
-  v_bio text := coalesce(new.raw_user_meta_data->>'bio', 'عضو في مجتمع وعينية للقرآن والتزكية.');
 begin
-  insert into public.users (id, name, username, email, phone, bio, avatar_char, role, status, coins)
-  values (new.id, v_name, v_username, v_email, v_phone, v_bio, left(v_name, 1), 'member', 'active', 0)
+  insert into public.users (id, name, username, email, phone, bio, avatar_char)
+  values (new.id, v_name, v_username,
+    case when new.email like '%@users.wainiyya.local' then null else new.email end,
+    nullif(trim(coalesce(new.raw_user_meta_data->>'phone', '')), ''),
+    left(coalesce(new.raw_user_meta_data->>'bio', ''), 500), left(v_name, 1))
   on conflict (id) do nothing;
   return new;
 end;
 $$;
-
 drop trigger if exists on_auth_user_created on auth.users;
-create trigger on_auth_user_created
-  after insert on auth.users
+create trigger on_auth_user_created after insert on auth.users
   for each row execute function public.handle_new_auth_user();
 
--- منع أي مستخدم غير أدمن من تعديل role أو coins أو status بنفسه
-create or replace function public.protect_user_sensitive_fields()
-returns trigger
-language plpgsql
-security definer
-set search_path = public
-as $$
+-- لا يغيّر العضو رتبته أو رصيده أو حالته، ولا يغيّر المشرف رتبة/حالة المالك أو المشرفين
+create or replace function public.protect_user_sensitive_fields() returns trigger
+language plpgsql security definer set search_path = public as $$
 begin
-  if auth.uid() is not null and not public.is_admin() then
-    new.role := old.role;
-    new.status := old.status;
-    -- يُسمح بالخصم فقط من داخل دالة spend_coins_for_order
-    if not (coalesce(current_setting('wainiyya.spending', true), '') = 'on' and new.coins < old.coins) then
-      new.coins := old.coins;
-    end if;
-  elsif auth.uid() is not null and public.my_role() <> 'owner' then
-    -- المشرف لا يغيّر رتب المشرفين أو المالك ولا يحظرهم
-    if old.role in ('owner','moderator') or new.role in ('owner','moderator') then
-      new.role := old.role;
-      if old.id <> auth.uid() then new.status := old.status; end if;
+  if auth.uid() is not null then
+    if not public.is_admin() then
+      new.role := old.role; new.status := old.status; new.warnings := old.warnings;
+      new.coins := old.coins; new.email := old.email;
+    elsif public.my_role() = 'moderator' and (old.role in ('owner','moderator') or new.role in ('owner','moderator'))
+          and old.id <> auth.uid() then
+      new.role := old.role; new.status := old.status; new.warnings := old.warnings; new.coins := old.coins;
+    elsif public.my_role() = 'moderator' and old.id = auth.uid() then
+      new.role := old.role; new.coins := old.coins;
     end if;
   end if;
   new.updated_at := now();
   return new;
 end;
 $$;
-
 drop trigger if exists trg_protect_user_sensitive_fields on public.users;
-create trigger trg_protect_user_sensitive_fields
-  before update on public.users
+create trigger trg_protect_user_sensitive_fields before update on public.users
   for each row execute function public.protect_user_sensitive_fields();
 
--- دالة آمنة لخصم العملات عند إنشاء طلب (بدل تعديل coins من المتصفح)
-create or replace function public.spend_coins_for_order(
-  p_order_id text,
-  p_coins_used integer,
-  p_reason text default 'استخدام عملات في طلب المتجر'
-)
-returns boolean
-language plpgsql
-security definer
-set search_path = public
-as $$
+-- إجمالي الطلب يُحسب في الخادم من أسعار المنتجات المعتمدة، لا من المتصفح
+create or replace function public.price_order() returns trigger
+language plpgsql security definer set search_path = public as $$
 declare
-  v_balance integer;
+  item jsonb; p public.products%rowtype; q integer; total numeric(10,2) := 0; lines jsonb := '[]'::jsonb;
 begin
-  if auth.uid() is null then raise exception 'Unauthorized'; end if;
-  if p_coins_used < 0 then raise exception 'Invalid coins amount'; end if;
-  if p_coins_used = 0 then return true; end if;
-
-  select coins into v_balance from public.users where id = auth.uid() for update;
-  if v_balance is null or v_balance < p_coins_used then
-    raise exception 'Insufficient coins balance';
+  if jsonb_typeof(new.items_json) <> 'array' or jsonb_array_length(new.items_json) not between 1 and 50 then
+    raise exception 'سلة غير صالحة';
   end if;
+  for item in select * from jsonb_array_elements(new.items_json) loop
+    select * into p from public.products where id = (item->>'productId')::uuid and status = 'approved';
+    if not found then raise exception 'أحد المنتجات لم يعد متاحًا'; end if;
+    q := (item->>'qty')::integer;
+    if q is null or q not between 1 and 100 then raise exception 'كمية غير صالحة'; end if;
+    total := total + p.price_egp * q;
+    lines := lines || jsonb_build_object('productId', p.id, 'name', p.name, 'price', p.price_egp, 'qty', q);
+  end loop;
+  new.id := 'ORD-' || nextval('public.order_number_seq');
+  new.user_id := auth.uid();
+  new.items_json := lines;
+  new.total_egp := total;
+  new.coins_used := 0;
+  new.status := 'جديد';
+  new.created_at := now();
+  return new;
+end;
+$$;
+drop trigger if exists trg_price_order on public.orders;
+create trigger trg_price_order before insert on public.orders
+  for each row execute function public.price_order();
 
-  perform set_config('wainiyya.spending', 'on', true);
-  update public.users set coins = coins - p_coins_used, updated_at = now() where id = auth.uid();
-  perform set_config('wainiyya.spending', '', true);
-  insert into public.coins_ledger (user_id, reason, amount, tx_type)
-  values (auth.uid(), p_reason || ' #' || p_order_id, -p_coins_used, 'spend');
-  return true;
+create or replace function public.answer_question(p_id uuid, p_answer text, p_sheikh text) returns void
+language plpgsql security definer set search_path = public as $$
+begin
+  if not public.is_staff() then raise exception 'غير مصرح'; end if;
+  if coalesce(trim(p_answer), '') = '' then raise exception 'الإجابة فارغة'; end if;
+  update public.support_questions
+     set answer_text = p_answer, assigned_sheikh = (select name from public.users where id = auth.uid()), answered_at = now(), updated_at = now()
+   where id = p_id;
 end;
 $$;
 
-revoke all on function public.spend_coins_for_order(text, integer, text) from public;
-grant execute on function public.spend_coins_for_order(text, integer, text) to authenticated;
+-- محادثة الدعم -------------------------------------------------------
+create or replace function public.support_send(p_mode text, p_body text) returns boolean
+language plpgsql security definer set search_path = public as $$
+declare
+  t public.support_threads%rowtype; body text := trim(p_body); plain text; danger boolean;
+begin
+  if not public.is_active() then raise exception 'غير مصرح'; end if;
+  if p_mode not in ('named','anonymous') then raise exception 'وضع غير صالح'; end if;
+  if coalesce(body, '') = '' or length(body) > 2000 then raise exception 'الرسالة فارغة أو طويلة جدًا'; end if;
+  if (select count(*) from public.support_messages m join public.support_threads x on x.id = m.thread_id
+       where x.user_id = auth.uid() and not m.from_staff and m.created_at > now() - interval '10 minutes') >= 30 then
+    raise exception 'رسائل كثيرة في وقت قصير، انتظر قليلًا. في الخطر اتصل بـ 123';
+  end if;
+  -- رصد تقريبي لعبارات الخطر (لا يكفي وحده، على الفريق قراءة كل رسالة)
+  plain := translate(regexp_replace(lower(body), '[\u064B-\u065F\u0670\u0640]', '', 'g'), 'أإآىة', 'ااايه');
+  danger := plain ~ '(انتحار|انتحر|(اقتل|ااذي|اؤذي|اوذي|اذي|اجرح|اموت) نفسي|انهي حيات|(عايز|عاوز|عايزه|عاوزه|نفسي) ?اموت|(اريد|اتمني|اتمنا) (ان )?(اموت|الموت)|مش (عايز|عاوز|عايزه|عاوزه) ?اعيش|لا اريد (ان )?(اعيش|العيش)|suicide|kill myself)';
+  insert into public.support_threads (user_id, mode, anon_label)
+  values (auth.uid(), p_mode, case when p_mode = 'anonymous' then 'مجهول ' || (1000 + floor(random() * 9000))::int end)
+  on conflict (user_id, mode) do update set last_at = now(), waiting = true
+  returning * into t;
+  update public.support_threads set urgent = urgent or danger where id = t.id;
+  insert into public.support_messages (thread_id, body) values (t.id, body);
+  return danger;
+end;
+$$;
 
--- ---------------------------------------------------------------------
--- 4) Views آمنة للعرض العام (تُخفي الإيميل/الهاتف و user_id للمجهول)
--- ---------------------------------------------------------------------
-create or replace view public.public_profiles as
-select id, name, username, avatar_char, role, streak_days, pages_today
-from public.users
-where status = 'active';
+create or replace function public.support_mine()
+returns table (id bigint, mode text, from_staff boolean, body text, created_at timestamptz)
+language sql stable security definer set search_path = public as $$
+  select m.id, t.mode, m.from_staff, m.body, m.created_at
+  from public.support_messages m join public.support_threads t on t.id = m.thread_id
+  where t.user_id = auth.uid() and public.is_active() order by m.id desc limit 300;
+$$;
 
-create or replace view public.public_support_questions as
-select
-  id,
-  case when is_anonymous then null else user_id end as user_id,
-  is_anonymous,
-  anon_label,
-  category,
-  question_text,
-  answer_text,
-  assigned_sheikh,
-  created_at,
-  answered_at
-from public.support_questions
-where is_anonymous = false or answer_text is not null;
+create or replace function public.support_delete_mine(p_mode text) returns void
+language sql security definer set search_path = public as $$
+  delete from public.support_threads where user_id = auth.uid() and mode = p_mode;
+$$;
 
--- مهم: الـ Views تتجاوز RLS، لذا نسمح بالقراءة فقط
+-- للفريق: لا تُرجع أي دالة رقم العضو، وصاحب المحادثة المجهولة يظهر برقم عشوائي
+create or replace function public.support_inbox()
+returns table (id uuid, label text, mode text, urgent boolean, waiting boolean, last_at timestamptz, last_body text)
+language sql stable security definer set search_path = public as $$
+  select t.id, case when t.mode = 'anonymous' then t.anon_label else u.name end, t.mode, t.urgent, t.waiting, t.last_at,
+    (select left(m.body, 80) from public.support_messages m where m.thread_id = t.id order by m.id desc limit 1)
+  from public.support_threads t join public.users u on u.id = t.user_id
+  where public.is_staff()
+  order by t.urgent desc, t.waiting desc, t.last_at desc limit 200;
+$$;
+
+create or replace function public.support_thread(p_thread uuid)
+returns table (id bigint, from_staff boolean, body text, created_at timestamptz)
+language sql stable security definer set search_path = public as $$
+  select m.id, m.from_staff, m.body, m.created_at from public.support_messages m
+  where m.thread_id = p_thread and public.is_staff() order by m.id desc limit 300;
+$$;
+
+create or replace function public.support_reply(p_thread uuid, p_body text) returns void
+language plpgsql security definer set search_path = public as $$
+begin
+  if not public.is_staff() then raise exception 'غير مصرح'; end if;
+  if coalesce(trim(p_body), '') = '' then raise exception 'الرد فارغ'; end if;
+  insert into public.support_messages (thread_id, from_staff, staff_id, body) values (p_thread, true, auth.uid(), trim(p_body));
+  update public.support_threads set waiting = false, last_at = now() where id = p_thread;
+end;
+$$;
+
+create or replace function public.support_handled(p_thread uuid) returns void
+language plpgsql security definer set search_path = public as $$
+begin
+  if not public.is_staff() then raise exception 'غير مصرح'; end if;
+  update public.support_threads set urgent = false where id = p_thread;
+end;
+$$;
+
+-- 3) العروض (Views) --------------------------------------------------
+drop view if exists public.public_profiles;
+create view public.public_profiles as
+  select id, name, username, avatar_char, role from public.users where public.is_active();
+
+drop view if exists public.public_support_questions;
+create view public.public_support_questions as
+  select id,
+    case when is_anonymous then null else user_id end as user_id,
+    (user_id = auth.uid()) as mine,
+    is_anonymous, anon_label, category, question_text, answer_text, assigned_sheikh, created_at, answered_at
+  from public.support_questions
+  where public.is_active()
+    and (is_anonymous = false or answer_text is not null or user_id = auth.uid() or public.is_staff());
+
+-- 4) الحماية (RLS) ---------------------------------------------------
+do $$
+declare r record;
+begin
+  -- حذف كل السياسات القديمة على جداول التطبيق ثم إنشاؤها من جديد
+  for r in select policyname, tablename from pg_policies where schemaname = 'public' and tablename in
+    ('users','posts','comments','likes','stories','reels','support_questions','psych_messages','books','products',
+     'orders','audio_tracks','coins_ledger','announcements','reports','support_threads','support_messages')
+  loop
+    execute format('drop policy %I on public.%I', r.policyname, r.tablename);
+  end loop;
+  -- تفعيل الحماية على الجداول، ومنها جداول النسخة القديمة إن وجدت
+  for r in select tablename from pg_tables where schemaname = 'public' and tablename in
+    ('users','posts','comments','likes','stories','reels','support_questions','psych_messages','books','products',
+     'orders','audio_tracks','coins_ledger','announcements','reports','support_threads','support_messages')
+  loop
+    execute format('alter table public.%I enable row level security', r.tablename);
+  end loop;
+end $$;
+
+-- الدالة القديمة لخصم العملات لم تعد مستخدمة
+drop function if exists public.spend_coins_for_order(text, integer, text);
+
+create policy users_read on public.users for select to authenticated using (id = auth.uid() or public.is_admin());
+create policy users_update on public.users for update to authenticated
+  using (id = auth.uid() or public.is_admin()) with check (id = auth.uid() or public.is_admin());
+
+create policy posts_read on public.posts for select to authenticated using (public.is_active());
+create policy posts_insert on public.posts for insert to authenticated with check (user_id = auth.uid() and public.is_active());
+create policy posts_delete on public.posts for delete to authenticated using (user_id = auth.uid() or public.is_admin());
+
+create policy comments_read on public.comments for select to authenticated using (public.is_active());
+create policy comments_insert on public.comments for insert to authenticated with check (user_id = auth.uid() and public.is_active());
+create policy comments_delete on public.comments for delete to authenticated using (user_id = auth.uid() or public.is_admin());
+
+create policy likes_read on public.likes for select to authenticated using (public.is_active());
+create policy likes_insert on public.likes for insert to authenticated with check (user_id = auth.uid() and public.is_active());
+create policy likes_delete on public.likes for delete to authenticated using (user_id = auth.uid());
+
+create policy stories_read on public.stories for select to authenticated using (public.is_active() and expires_at > now());
+create policy stories_insert on public.stories for insert to authenticated
+  with check (user_id = auth.uid() and public.is_active() and expires_at <= now() + interval '25 hours');
+create policy stories_delete on public.stories for delete to authenticated using (user_id = auth.uid() or public.is_admin());
+
+create policy questions_read_own on public.support_questions for select to authenticated using (user_id = auth.uid());
+create policy questions_insert on public.support_questions for insert to authenticated
+  with check (user_id = auth.uid() and public.is_active() and answer_text is null and assigned_sheikh is null);
+create policy questions_delete on public.support_questions for delete to authenticated using (public.is_admin());
+
+create policy books_read on public.books for select to authenticated
+  using (public.is_active() and (status = 'approved' or submitted_by = auth.uid() or public.is_admin()));
+create policy books_insert on public.books for insert to authenticated
+  with check (submitted_by = auth.uid() and public.is_active() and (status = 'pending' or public.is_admin()));
+create policy books_update on public.books for update to authenticated using (public.is_admin());
+
+create policy products_read on public.products for select to authenticated
+  using (public.is_active() and (status = 'approved' or seller_id = auth.uid() or public.is_admin()));
+create policy products_insert on public.products for insert to authenticated
+  with check (seller_id = auth.uid() and public.is_active() and (status = 'pending' or public.is_admin()));
+create policy products_update on public.products for update to authenticated using (public.is_admin());
+
+create policy orders_read on public.orders for select to authenticated using (user_id = auth.uid() or public.is_admin());
+create policy orders_insert on public.orders for insert to authenticated with check (user_id = auth.uid() and public.is_active());
+create policy orders_update on public.orders for update to authenticated using (public.is_admin()) with check (public.is_admin());
+
+create policy announcements_read on public.announcements for select to authenticated using (public.is_active());
+create policy announcements_write on public.announcements for all to authenticated using (public.is_admin()) with check (public.is_admin());
+
+create policy reports_read on public.reports for select to authenticated using (user_id = auth.uid() or public.is_admin());
+create policy reports_insert on public.reports for insert to authenticated
+  with check (user_id = auth.uid() and public.is_active() and status = 'pending');
+create policy reports_update on public.reports for update to authenticated using (public.is_admin());
+
+-- 5) صلاحيات الوصول --------------------------------------------------
 revoke all on public.public_profiles, public.public_support_questions from anon, authenticated;
-grant select on public.public_profiles, public.public_support_questions to anon, authenticated;
+grant select on public.public_profiles, public.public_support_questions to authenticated;
+grant select, insert, update, delete on public.users, public.posts, public.comments, public.likes, public.stories,
+  public.support_questions, public.books, public.products, public.orders, public.announcements, public.reports to authenticated;
+revoke all on function public.answer_question(uuid, text, text) from public, anon;
+grant execute on function public.answer_question(uuid, text, text) to authenticated;
+revoke all on function public.resolve_login_email(text), public.signup_conflict(text, text) from public;
+grant execute on function public.resolve_login_email(text), public.signup_conflict(text, text) to anon, authenticated;
+grant usage on sequence public.order_number_seq to authenticated;
+revoke all on public.support_threads, public.support_messages from anon, authenticated;
+revoke all on function public.support_send(text, text), public.support_mine(), public.support_delete_mine(text),
+  public.support_inbox(), public.support_thread(uuid), public.support_reply(uuid, text), public.support_handled(uuid) from public, anon;
+grant execute on function public.support_send(text, text), public.support_mine(), public.support_delete_mine(text),
+  public.support_inbox(), public.support_thread(uuid), public.support_reply(uuid, text), public.support_handled(uuid) to authenticated;
 
--- ---------------------------------------------------------------------
--- 5) تفعيل الحماية (Row Level Security) على جميع الجداول الـ 12
--- ---------------------------------------------------------------------
-alter table public.users enable row level security;
-alter table public.posts enable row level security;
-alter table public.stories enable row level security;
-alter table public.reels enable row level security;
-alter table public.support_questions enable row level security;
-alter table public.psych_messages enable row level security;
-alter table public.books enable row level security;
-alter table public.products enable row level security;
-alter table public.orders enable row level security;
-alter table public.audio_tracks enable row level security;
-alter table public.coins_ledger enable row level security;
-alter table public.announcements enable row level security;
-
--- سياسات users (حماية الإيميلات وأرقام الهاتف والدور والكوينز)
-create policy "users_select_own_or_admin" on public.users
-  for select using (id = auth.uid() or public.is_admin());
-create policy "users_update_own_or_admin" on public.users
-  for update using (id = auth.uid() or public.is_admin())
-  with check (id = auth.uid() or public.is_admin());
-create policy "users_delete_admin_only" on public.users
-  for delete using (public.is_admin());
-
--- سياسات posts
-create policy "posts_public_read" on public.posts
-  for select using (true);
-create policy "posts_insert_own" on public.posts
-  for insert with check (user_id = auth.uid());
-create policy "posts_update_own_or_admin" on public.posts
-  for update using (user_id = auth.uid() or public.is_admin());
-create policy "posts_delete_own_or_admin" on public.posts
-  for delete using (user_id = auth.uid() or public.is_admin());
-
--- سياسات stories (تُعرض الستوريز غير المنتهية فقط)
-create policy "stories_active_read" on public.stories
-  for select using (expires_at > now() or user_id = auth.uid() or public.is_admin());
-create policy "stories_insert_own" on public.stories
-  for insert with check (user_id = auth.uid());
-create policy "stories_delete_own_or_admin" on public.stories
-  for delete using (user_id = auth.uid() or public.is_admin());
-
--- سياسات reels
-create policy "reels_public_read" on public.reels
-  for select using (true);
-create policy "reels_insert_own" on public.reels
-  for insert with check (user_id = auth.uid());
-create policy "reels_delete_own_or_admin" on public.reels
-  for delete using (user_id = auth.uid() or public.is_admin());
-
--- سياسات support_questions (سرية الأسئلة المجهولة مضمونة 100%)
-create policy "questions_read_safe" on public.support_questions
-  for select using (
-    is_anonymous = false
-    or user_id = auth.uid()
-    or public.is_staff()
-  );
-create policy "questions_insert_own" on public.support_questions
-  for insert with check (user_id = auth.uid());
-create policy "questions_answer_staff_only" on public.support_questions
-  for update using (public.is_staff());
-create policy "questions_delete_admin_only" on public.support_questions
-  for delete using (public.is_admin());
-
--- سياسات psych_messages (سرية تامة: صاحب المحادثة أو فريق الدعم فقط)
-create policy "psych_read_own_or_staff" on public.psych_messages
-  for select using (user_id = auth.uid() or public.is_staff());
-create policy "psych_insert_own_or_staff" on public.psych_messages
-  for insert with check (
-    (sender = 'user' and user_id = auth.uid())
-    or (sender = 'supporter' and public.is_staff())
-  );
-create policy "psych_delete_admin_only" on public.psych_messages
-  for delete using (public.is_admin());
-
--- سياسات books
-create policy "books_read_approved_or_own" on public.books
-  for select using (status = 'approved' or submitted_by = auth.uid() or public.is_admin());
-create policy "books_insert_pending" on public.books
-  for insert with check (submitted_by = auth.uid() and (status = 'pending' or public.is_admin()));
-create policy "books_admin_manage" on public.books
-  for update using (public.is_admin());
-create policy "books_admin_delete" on public.books
-  for delete using (public.is_admin());
-
--- سياسات products
-create policy "products_read_approved_or_own" on public.products
-  for select using (status = 'approved' or seller_id = auth.uid() or public.is_admin());
-create policy "products_insert_pending" on public.products
-  for insert with check (seller_id = auth.uid() and (status = 'pending' or public.is_admin()));
-create policy "products_admin_manage" on public.products
-  for update using (public.is_admin());
-create policy "products_admin_delete" on public.products
-  for delete using (public.is_admin());
-
--- سياسات orders
-create policy "orders_read_own_or_admin" on public.orders
-  for select using (user_id = auth.uid() or public.is_admin());
-create policy "orders_insert_own" on public.orders
-  for insert with check (user_id = auth.uid() and (status = 'جديد' or public.is_admin()));
-create policy "orders_update_admin_only" on public.orders
-  for update using (public.is_admin());
-
--- سياسات audio_tracks
-create policy "audio_read_approved_or_own" on public.audio_tracks
-  for select using (status = 'approved' or submitted_by = auth.uid() or public.is_admin());
-create policy "audio_insert_pending" on public.audio_tracks
-  for insert with check (submitted_by = auth.uid() and (status = 'pending' or public.is_admin()));
-create policy "audio_admin_manage" on public.audio_tracks
-  for update using (public.is_admin());
-create policy "audio_admin_delete" on public.audio_tracks
-  for delete using (public.is_admin());
-
--- سياسات coins_ledger (قراءة فقط للمستخدم، الإضافة عبر RPC أو الأدمن)
-create policy "ledger_read_own_or_admin" on public.coins_ledger
-  for select using (user_id = auth.uid() or public.is_admin());
-create policy "ledger_insert_admin_only" on public.coins_ledger
-  for insert with check (public.is_admin());
-
--- سياسات announcements
-create policy "announcements_public_read" on public.announcements
-  for select using (true);
-create policy "announcements_admin_write" on public.announcements
-  for all using (public.is_admin()) with check (public.is_admin());
-
--- ملاحظة بعد إنشاء أول حساب لك عبر التطبيق:
--- افتح Table Editor -> users -> غيّر role الخاص بحسابك إلى 'owner' يدويًا مرة واحدة.
--- ولتقليل الـ Egress عند رفع الصور/الصوتيات على Storage، استخدم cacheControl: '31536000'.`;
+commit;
+`;
     }
 
     const WainiyyaDB = {
@@ -4395,6 +4402,10 @@ create policy "announcements_admin_write" on public.announcements
       return raw.map((p) => ({ ...p, display: formatArabic12h(p.hour, p.minute) }));
     }
     let prayerLocation = { lat: 30.0444, lng: 31.2357, label: "القاهرة" };
+    try {
+      const savedPlace = JSON.parse(localStorage.getItem("wainiyya_location_v1"));
+      if (savedPlace && Number.isFinite(savedPlace.lat) && Number.isFinite(savedPlace.lng)) prayerLocation = savedPlace;
+    } catch (e) {}
     let prayerCacheDate = "";
     let PRAYER_TIMES = computePrayerTimes(new Date(), prayerLocation.lat, prayerLocation.lng);
     prayerCacheDate = `${new Date().getFullYear()}-${new Date().getMonth() + 1}-${new Date().getDate()}`;
@@ -4864,28 +4875,33 @@ create policy "announcements_admin_write" on public.announcements
         } else {
           existing.isLoaded = existing.ayahs.length >= totalAyahs;
         }
-        // استرجاع النسخة الكاملة المخزنة محليًا إن وجدت
-        try {
-          const cached = localStorage.getItem(SURAH_CACHE_PREFIX + id);
-          if (cached) {
-            const parsed = JSON.parse(cached);
-            if (Array.isArray(parsed) && parsed.length === totalAyahs) {
-              existing.ayahs = parsed;
-              existing.isLoaded = true;
-            }
-          }
-        } catch (e) {}
       }
     });
     SURAHS.sort((a, b) => a.id - b.id);
 
     function stripLeadingBasmala(text, surahId, ayahNum) {
-      if (surahId === 1 || surahId === 9 || ayahNum !== 1) return text;
-      const cleaned = String(text || "").replace(/^\uFEFF?\s*بِسْمِ\s+اللَّهِ\s+الرَّحْمَٰنِ\s+الرَّحِيمِ\s*/u, "")
-        .replace(/^\uFEFF?\s*بِسْمِ\s+ٱللَّهِ\s+ٱلرَّحْمَٰنِ\s+ٱلرَّحِيمِ\s*/u, "")
-        .trim();
-      return cleaned || text;
+      const raw = String(text || "").replace(/^\uFEFF/, "").trim();
+      if (surahId === 1 || surahId === 9 || ayahNum !== 1) return raw;
+      const words = raw.split(/\s+/);
+      const plain = words.slice(0, 4).join(" ")
+        .replace(/[\u0610-\u061A\u064B-\u065F\u0670\u0640\u06D6-\u06ED]/g, "").replace(/ٱ/g, "ا");
+      return plain === "بسم الله الرحمن الرحيم" && words.length > 4 ? words.slice(4).join(" ") : raw;
     }
+
+    const SURAH_STORE = "wainiyya-surahs-v1";
+    async function readSurahCache(id) {
+      try {
+        const res = await (await caches.open(SURAH_STORE)).match(`./surah-${id}.json`);
+        return res ? await res.json() : null;
+      } catch (e) { return null; }
+    }
+    async function writeSurahCache(id, ayahs) {
+      try { await (await caches.open(SURAH_STORE)).put(`./surah-${id}.json`, new Response(JSON.stringify(ayahs))); } catch (e) {}
+    }
+    // تنظيف النسخ القديمة التي كانت تملأ localStorage
+    try {
+      Object.keys(localStorage).filter((k) => k.startsWith(SURAH_CACHE_PREFIX)).forEach((k) => localStorage.removeItem(k));
+    } catch (e) {}
 
     async function ensureFullSurahLoaded(surahId, forceTafsir = false) {
       const s = SURAHS.find((x) => x.id === surahId);
@@ -4893,25 +4909,16 @@ create policy "announcements_admin_write" on public.announcements
       const hasAllTafsir = s.ayahs.length >= s.totalAyahs && s.ayahs.every((a) => Boolean(a.tafsir && a.tafsir.trim()));
       if (!forceTafsir && s.isLoaded && hasAllTafsir) return s;
 
-      // محاولة من الكاش المحلي v2 (يحتوي على النص + التفسير الميسر)
-      if (!forceTafsir) {
-        try {
-          const cached = localStorage.getItem(SURAH_CACHE_PREFIX + surahId);
-          if (cached) {
-            const parsed = JSON.parse(cached);
-            if (Array.isArray(parsed) && parsed.length === s.totalAyahs && parsed.some((a) => a.tafsir)) {
-              s.ayahs = parsed;
-              s.isLoaded = true;
-              s.tafsirLoaded = true;
-              return s;
-            }
-          }
-        } catch (e) {}
-      }
-
       if (surahLoadingSet.has(surahId)) return s;
       surahLoadingSet.add(surahId);
       try {
+        const cached = forceTafsir ? null : await readSurahCache(surahId);
+        if (cached && cached.length === s.totalAyahs && cached.some((a) => a.tafsir)) {
+          s.ayahs = cached;
+          s.isLoaded = true;
+          s.tafsirLoaded = true;
+          return s;
+        }
         // جلب النص العثماني + التفسير الميسر معًا في طلب واحد (مجمع الملك فهد)
         const res = await fetch(`https://api.alquran.cloud/v1/surah/${surahId}/editions/quran-uthmani,ar.muyassar`);
         if (!res.ok) throw new Error("فشل تحميل السورة والتفسير");
@@ -4942,9 +4949,7 @@ create policy "announcements_admin_write" on public.announcements
         s.totalAyahs = fullAyahs.length;
         s.isLoaded = true;
         s.tafsirLoaded = fullAyahs.some((a) => Boolean(a.tafsir));
-        try {
-          localStorage.setItem(SURAH_CACHE_PREFIX + surahId, JSON.stringify(fullAyahs));
-        } catch (e) {}
+        writeSurahCache(surahId, fullAyahs);
       } catch (err) {
         showToast("تعذر تحميل نص السورة والتفسير — تحقق من اتصال الإنترنت");
       } finally {
@@ -5855,7 +5860,7 @@ create policy "announcements_admin_write" on public.announcements
 
     function saveState() {
       try {
-        localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(APP_CONFIG.backendMode === "supabase" ? { ...state, admin: undefined } : state));
         if (state.user.id) {
           localStorage.setItem(userDataKey(state.user.id), JSON.stringify(pickPersonal(state)));
           WainiyyaDB.updateUserRecord(state.user.id, {
@@ -8544,7 +8549,7 @@ create policy "announcements_admin_write" on public.announcements
             `).join("")}
           ` : `
             <div class="privacy-banner-psych">
-              🌿 <strong>تنويه مهم:</strong> هذه نسخة تجريبية: الردود <strong>تلقائية ولا يقرأ رسائلك أحد</strong> الآن. إذا كنت في خطر أو تفكر في إيذاء نفسك فاتصل فورًا بالإسعاف (123 في مصر) أو تحدّث مع شخص تثق به.
+              🌿 <strong>تنويه مهم:</strong> هذه نسخة تجريبية: الردود <strong>تلقائية ولا يقرأ رسائلك أحد</strong> الآن. إذا كنت في خطر أو تفكر في إيذاء نفسك فاتصل فورًا بالخط الساخن للدعم النفسي 16328 أو بالإسعاف 123 أو تحدّث مع شخص تثق به.
             </div>
 
             <div class="islamic-card" style="border-color:#67c4a5;">
@@ -10280,7 +10285,8 @@ create policy "announcements_admin_write" on public.announcements
       prayerLocation = { lat, lng, label: label.replace(/\s*\(GPS\)/g, "").trim() || "موقعك" };
       prayerCacheDate = "";
       ensureTodayPrayerTimes();
-      if (state.activeTab === "home" && typeof renderHomeView === "function") renderHomeView();
+      try { localStorage.setItem("wainiyya_location_v1", JSON.stringify({ lat, lng, label: prayerLocation.label })); } catch (e) {}
+      if (state.activeTab === "home") renderApp();
       updateQiblaVisuals();
     }
 
@@ -13121,5 +13127,6 @@ create policy "announcements_admin_write" on public.announcements
       });
     }
   </script>
+  <script src="./cloud.js"></script>
 </body>
 </html>

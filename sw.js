@@ -1,26 +1,18 @@
-const CACHE_NAME = "wainiyya-pwa-v2";
+const CACHE_NAME = "wainiyya-pwa-v4";
+const KEEP = [CACHE_NAME, "wainiyya-surahs-v1"];
 const PRECACHE_URLS = [
-  "./",
-  "./index.html",
-  "./manifest.json",
-  "./icon-192.png",
-  "./icon-512.png",
-  "./apple-touch-icon.png",
-  "./favicon.png"
+  "./", "./index.html", "./config.js", "./cloud.js", "./manifest.json",
+  "./icon-192.png", "./icon-512.png", "./apple-touch-icon.png", "./favicon.png"
 ];
 
 self.addEventListener("install", (event) => {
-  event.waitUntil(
-    caches.open(CACHE_NAME).then((cache) => cache.addAll(PRECACHE_URLS)).catch(() => {})
-  );
+  event.waitUntil(caches.open(CACHE_NAME).then((cache) => cache.addAll(PRECACHE_URLS)).catch(() => {}));
   self.skipWaiting();
 });
 
 self.addEventListener("activate", (event) => {
   event.waitUntil(
-    caches.keys().then((keys) =>
-      Promise.all(keys.filter((k) => k !== CACHE_NAME).map((k) => caches.delete(k)))
-    )
+    caches.keys().then((keys) => Promise.all(keys.filter((k) => !KEEP.includes(k)).map((k) => caches.delete(k))))
   );
   self.clients.claim();
 });
@@ -31,33 +23,23 @@ self.addEventListener("fetch", (event) => {
   const url = new URL(req.url);
   if (url.origin !== self.location.origin) return;
 
-  // Network-first for HTML so updates always load quickly
-  if (req.mode === "navigate" || req.destination === "document") {
+  const store = (res) => {
+    if (res && res.ok && res.type === "basic") {
+      const copy = res.clone();
+      caches.open(CACHE_NAME).then((cache) => cache.put(req, copy));
+    }
+    return res;
+  };
+
+  // الصفحة والشيفرة والإعدادات: من الشبكة أولًا حتى تصل التحديثات، ومن الكاش دون اتصال
+  if (req.mode === "navigate" || /\.(html|js|json)$/.test(url.pathname)) {
     event.respondWith(
-      fetch(req)
-        .then((res) => {
-          if (res && res.ok) {
-            const copy = res.clone();
-            caches.open(CACHE_NAME).then((cache) => cache.put(req, copy));
-          }
-          return res;
-        })
-        .catch(() => caches.match(req).then((r) => r || caches.match("./index.html")))
+      fetch(req).then(store).catch(() =>
+        caches.match(req, { ignoreSearch: true }).then((r) => r || (req.mode === "navigate" ? caches.match("./index.html") : Response.error()))
+      )
     );
     return;
   }
 
-  // Cache-first for static icons & manifest
-  event.respondWith(
-    caches.match(req).then((cached) => {
-      if (cached) return cached;
-      return fetch(req).then((res) => {
-        if (res && res.ok && res.type === "basic") {
-          const copy = res.clone();
-          caches.open(CACHE_NAME).then((cache) => cache.put(req, copy));
-        }
-        return res;
-      });
-    })
-  );
+  event.respondWith(caches.match(req).then((cached) => cached || fetch(req).then(store)));
 });
