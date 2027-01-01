@@ -4838,7 +4838,7 @@ create policy "announcements_admin_write" on public.announcements
     };
 
     const ALL_SURAHS_META = [[1, "الفاتحة", 1, 7, 1], [2, "البقرة", 0, 286, 2], [3, "آل عمران", 0, 200, 50], [4, "النساء", 0, 176, 77], [5, "المائدة", 0, 120, 106], [6, "الأنعام", 1, 165, 128], [7, "الأعراف", 1, 206, 151], [8, "الأنفال", 0, 75, 177], [9, "التوبة", 0, 129, 187], [10, "يونس", 1, 109, 208], [11, "هود", 1, 123, 221], [12, "يوسف", 1, 111, 235], [13, "الرعد", 0, 43, 249], [14, "إبراهيم", 1, 52, 255], [15, "الحجر", 1, 99, 262], [16, "النحل", 1, 128, 267], [17, "الإسراء", 1, 111, 282], [18, "الكهف", 1, 110, 293], [19, "مريم", 1, 98, 305], [20, "طه", 1, 135, 312], [21, "الأنبياء", 1, 112, 322], [22, "الحج", 0, 78, 332], [23, "المؤمنون", 1, 118, 342], [24, "النور", 0, 64, 350], [25, "الفرقان", 1, 77, 359], [26, "الشعراء", 1, 227, 367], [27, "النمل", 1, 93, 377], [28, "القصص", 1, 88, 385], [29, "العنكبوت", 1, 69, 396], [30, "الروم", 1, 60, 404], [31, "لقمان", 1, 34, 411], [32, "السجدة", 1, 30, 415], [33, "الأحزاب", 0, 73, 418], [34, "سبأ", 1, 54, 428], [35, "فاطر", 1, 45, 434], [36, "يس", 1, 83, 440], [37, "الصافات", 1, 182, 446], [38, "ص", 1, 88, 453], [39, "الزمر", 1, 75, 458], [40, "غافر", 1, 85, 467], [41, "فصلت", 1, 54, 477], [42, "الشورى", 1, 53, 483], [43, "الزخرف", 1, 89, 489], [44, "الدخان", 1, 59, 496], [45, "الجاثية", 1, 37, 499], [46, "الأحقاف", 1, 35, 502], [47, "محمد", 0, 38, 507], [48, "الفتح", 0, 29, 511], [49, "الحجرات", 0, 18, 515], [50, "ق", 1, 45, 518], [51, "الذاريات", 1, 60, 520], [52, "الطور", 1, 49, 523], [53, "النجم", 1, 62, 526], [54, "القمر", 1, 55, 528], [55, "الرحمن", 0, 78, 531], [56, "الواقعة", 1, 96, 534], [57, "الحديد", 0, 29, 537], [58, "المجادلة", 0, 22, 542], [59, "الحشر", 0, 24, 545], [60, "الممتحنة", 0, 13, 549], [61, "الصف", 0, 14, 551], [62, "الجمعة", 0, 11, 553], [63, "المنافقون", 0, 11, 554], [64, "التغابن", 0, 18, 556], [65, "الطلاق", 0, 12, 558], [66, "التحريم", 0, 12, 560], [67, "الملك", 1, 30, 562], [68, "القلم", 1, 52, 564], [69, "الحاقة", 1, 52, 566], [70, "المعارج", 1, 44, 568], [71, "نوح", 1, 28, 570], [72, "الجن", 1, 28, 572], [73, "المزمل", 1, 20, 574], [74, "المدثر", 1, 56, 575], [75, "القيامة", 1, 40, 577], [76, "الإنسان", 0, 31, 578], [77, "المرسلات", 1, 50, 580], [78, "النبأ", 1, 40, 582], [79, "النازعات", 1, 46, 583], [80, "عبس", 1, 42, 585], [81, "التكوير", 1, 29, 586], [82, "الانفطار", 1, 19, 587], [83, "المطففين", 1, 36, 587], [84, "الانشقاق", 1, 25, 589], [85, "البروج", 1, 22, 590], [86, "الطارق", 1, 17, 591], [87, "الأعلى", 1, 19, 591], [88, "الغاشية", 1, 26, 592], [89, "الفجر", 1, 30, 593], [90, "البلد", 1, 20, 594], [91, "الشمس", 1, 15, 595], [92, "الليل", 1, 21, 595], [93, "الضحى", 1, 11, 596], [94, "الشرح", 1, 8, 596], [95, "التين", 1, 8, 597], [96, "العلق", 1, 19, 597], [97, "القدر", 1, 5, 598], [98, "البينة", 0, 8, 598], [99, "الزلزلة", 0, 8, 599], [100, "العاديات", 1, 11, 599], [101, "القارعة", 1, 11, 600], [102, "التكاثر", 1, 8, 600], [103, "العصر", 1, 3, 601], [104, "الهمزة", 1, 9, 601], [105, "الفيل", 1, 5, 601], [106, "قريش", 1, 4, 602], [107, "الماعون", 1, 7, 602], [108, "الكوثر", 1, 3, 602], [109, "الكافرون", 1, 6, 603], [110, "النصر", 0, 3, 603], [111, "المسد", 1, 5, 603], [112, "الإخلاص", 1, 4, 604], [113, "الفلق", 1, 5, 604], [114, "الناس", 1, 6, 604]];
-    const SURAH_CACHE_PREFIX = "wainiyya_surah_full_v1_";
+    const SURAH_CACHE_PREFIX = "wainiyya_surah_full_v2_";
     const surahLoadingSet = new Set();
 
     // استكمال فهرس المصحف كاملًا (114 سورة - 6236 آية) مع تحديث أرقام الصفحات
@@ -4887,51 +4887,66 @@ create policy "announcements_admin_write" on public.announcements
       return cleaned || text;
     }
 
-    async function ensureFullSurahLoaded(surahId) {
+    async function ensureFullSurahLoaded(surahId, forceTafsir = false) {
       const s = SURAHS.find((x) => x.id === surahId);
       if (!s) return null;
-      if (s.isLoaded && s.ayahs.length >= s.totalAyahs) return s;
+      const hasAllTafsir = s.ayahs.length >= s.totalAyahs && s.ayahs.every((a) => Boolean(a.tafsir && a.tafsir.trim()));
+      if (!forceTafsir && s.isLoaded && hasAllTafsir) return s;
 
-      // محاولة من الكاش المحلي أولًا
-      try {
-        const cached = localStorage.getItem(SURAH_CACHE_PREFIX + surahId);
-        if (cached) {
-          const parsed = JSON.parse(cached);
-          if (Array.isArray(parsed) && parsed.length === s.totalAyahs) {
-            s.ayahs = parsed;
-            s.isLoaded = true;
-            return s;
+      // محاولة من الكاش المحلي v2 (يحتوي على النص + التفسير الميسر)
+      if (!forceTafsir) {
+        try {
+          const cached = localStorage.getItem(SURAH_CACHE_PREFIX + surahId);
+          if (cached) {
+            const parsed = JSON.parse(cached);
+            if (Array.isArray(parsed) && parsed.length === s.totalAyahs && parsed.some((a) => a.tafsir)) {
+              s.ayahs = parsed;
+              s.isLoaded = true;
+              s.tafsirLoaded = true;
+              return s;
+            }
           }
-        }
-      } catch (e) {}
+        } catch (e) {}
+      }
 
       if (surahLoadingSet.has(surahId)) return s;
       surahLoadingSet.add(surahId);
       try {
-        const res = await fetch(`https://api.alquran.cloud/v1/surah/${surahId}/quran-uthmani`);
-        if (!res.ok) throw new Error("فشل تحميل السورة");
+        // جلب النص العثماني + التفسير الميسر معًا في طلب واحد (مجمع الملك فهد)
+        const res = await fetch(`https://api.alquran.cloud/v1/surah/${surahId}/editions/quran-uthmani,ar.muyassar`);
+        if (!res.ok) throw new Error("فشل تحميل السورة والتفسير");
         const json = await res.json();
-        const apiAyahs = (json && json.data && Array.isArray(json.data.ayahs)) ? json.data.ayahs : [];
+        const editions = (json && Array.isArray(json.data)) ? json.data : [];
+        const uthmaniEd = editions.find((ed) => ed.edition && ed.edition.identifier === "quran-uthmani") || editions[0];
+        const tafsirEd = editions.find((ed) => ed.edition && ed.edition.identifier === "ar.muyassar") || editions[1];
+        const apiAyahs = (uthmaniEd && Array.isArray(uthmaniEd.ayahs)) ? uthmaniEd.ayahs : [];
+        const apiTafsirs = (tafsirEd && Array.isArray(tafsirEd.ayahs)) ? tafsirEd.ayahs : [];
         if (!apiAyahs.length) throw new Error("بيانات السورة فارغة");
 
-        // الحفاظ على التفسير الميسر الموجود مسبقًا إن وجد
-        const tafsirMap = new Map();
-        (s.ayahs || []).forEach((a) => { if (a.tafsir) tafsirMap.set(a.n, a.tafsir); });
+        const apiTafsirMap = new Map();
+        apiTafsirs.forEach((t) => {
+          if (t && t.numberInSurah && t.text) apiTafsirMap.set(t.numberInSurah, String(t.text).trim());
+        });
+
+        // الحفاظ على التفسير المحلي المسبق كاحتياط إن لم يتوفر في الرد
+        const localTafsirMap = new Map();
+        (s.ayahs || []).forEach((a) => { if (a.tafsir) localTafsirMap.set(a.n, a.tafsir); });
 
         const fullAyahs = apiAyahs.map((a) => ({
           n: a.numberInSurah,
           text: stripLeadingBasmala(a.text, surahId, a.numberInSurah),
-          tafsir: tafsirMap.get(a.numberInSurah) || ""
+          tafsir: apiTafsirMap.get(a.numberInSurah) || localTafsirMap.get(a.numberInSurah) || ""
         }));
 
         s.ayahs = fullAyahs;
         s.totalAyahs = fullAyahs.length;
         s.isLoaded = true;
+        s.tafsirLoaded = fullAyahs.some((a) => Boolean(a.tafsir));
         try {
           localStorage.setItem(SURAH_CACHE_PREFIX + surahId, JSON.stringify(fullAyahs));
         } catch (e) {}
       } catch (err) {
-        showToast("تعذر تحميل نص السورة الكامل — تحقق من اتصال الإنترنت");
+        showToast("تعذر تحميل نص السورة والتفسير — تحقق من اتصال الإنترنت");
       } finally {
         surahLoadingSet.delete(surahId);
         if (state.activeTab === "mushaf" && state.selectedSurahId === surahId) {
@@ -7079,9 +7094,12 @@ create policy "announcements_admin_write" on public.announcements
                       <p class="quran-font" style="font-size:${fSize}px;margin:0;color:var(--text-primary);max-width:640px;">
                         ${escapeHtml(a.text)} <span class="ayah-end-mark">${a.n}</span>
                       </p>
-                      ${tafsirOpen && a.tafsir ? `
+                      ${tafsirOpen ? `
                         <div class="reel-tafsir-box">
-                          <strong class="text-gold">التفسير الميسر:</strong> ${escapeHtml(a.tafsir)}
+                          ${a.tafsir
+                            ? `<strong class="text-gold">التفسير الميسر:</strong> ${escapeHtml(a.tafsir)}`
+                            : `<span class="text-muted">${surahLoadingSet.has(surah.id) ? "جاري تحميل التفسير الميسر..." : "التفسير الميسر غير محمّل بعد لهذه الآية."}</span> ${surahLoadingSet.has(surah.id) ? "" : `<button class="chip active" style="margin-right:6px;padding:3px 10px;font-size:0.74rem;" data-action="load-surah-tafsir" data-surah="${surah.id}">تحميل التفسير</button>`}`
+                          }
                         </div>
                       ` : ""}
                       ${noteText ? `
@@ -7133,20 +7151,27 @@ create policy "announcements_admin_write" on public.announcements
                   const saved = isBookmarked(surah.id, a.n);
                   const hl = state.highlights[`${surah.id}:${a.n}`];
                   const hlStyle = hl === "gold" ? "background:rgba(212,175,55,0.2);" : hl === "emerald" ? "background:rgba(52,199,134,0.2);" : hl === "rose" ? "background:rgba(217,107,138,0.2);" : "";
-                  return `<span class="ayah-inline ${idx === playingIdx ? "playing" : ""}" style="${hlStyle}" data-action="open-ayah-menu" data-surah="${surah.id}" data-ayah="${a.n}">
+                  return `<span class="ayah-inline ${idx === playingIdx ? "playing" : ""}" style="${hlStyle}" data-action="open-ayah-menu" data-surah="${surah.id}" data-ayah="${a.n}" data-continuous-ayah="${a.n}">
                     ${escapeHtml(a.text)}<span class="ayah-end-mark">${saved ? "★" : ""} ${a.n}</span>
                   </span>`;
                 }).join(" ")}
               </div>
               ${showTafsir ? `
                 ${renderStarDivider("التفسير الميسر")}
-                <div>
-                  ${surah.ayahs.map((a) => `
-                    <div style="padding:8px 0;border-bottom:1px dashed var(--gold-soft);font-size:0.86rem;">
-                      <strong class="text-gold">(${a.n})</strong> ${escapeHtml(a.tafsir)}
-                    </div>
-                  `).join("")}
-                </div>
+                ${surah.ayahs.some((a) => a.tafsir) ? `
+                  <div>
+                    ${surah.ayahs.filter((a) => a.tafsir).map((a) => `
+                      <div style="padding:8px 0;border-bottom:1px dashed var(--gold-soft);font-size:0.86rem;">
+                        <strong class="text-gold">(${a.n})</strong> ${escapeHtml(a.tafsir)}
+                      </div>
+                    `).join("")}
+                  </div>
+                ` : `
+                  <div style="text-align:center;padding:12px;">
+                    <p class="text-xs text-muted mb-2">${surahLoadingSet.has(surah.id) ? "جاري تحميل التفسير الميسر للسورة..." : "اضغط لتحميل التفسير الميسر لهذه السورة بالكامل."}</p>
+                    ${surahLoadingSet.has(surah.id) ? "" : `<button class="btn btn-primary" data-action="load-surah-tafsir" data-surah="${surah.id}">تحميل التفسير الميسر</button>`}
+                  </div>
+                `}
               ` : ""}
             </div>
           `}
@@ -9831,7 +9856,7 @@ create policy "announcements_admin_write" on public.announcements
           items.push({ type: "سورة", title: `سورة ${s.name}`, sub: `${s.type} • ${s.totalAyahs} آيات`, action: `data-action="open-surah-close" data-surah="${s.id}"` });
         }
         s.ayahs.forEach((a) => {
-          if (a.text.includes(q) || a.tafsir.includes(q)) {
+          if (arIncludes(a.text || "", q) || arIncludes(a.tafsir || "", q)) {
             items.push({ type: "آية", title: `${s.name}: ${a.n}`, sub: a.text.slice(0, 75) + (a.text.length > 75 ? "..." : ""), action: `data-action="open-surah-close" data-surah="${s.id}"` });
           }
         });
@@ -9898,7 +9923,7 @@ create policy "announcements_admin_write" on public.announcements
       openModal(`سورة ${surah.name} — الآية ${ayah.n}`, `
         <p class="quran-font" style="font-size:1.45rem;text-align:center;margin:6px 0 12px;">${escapeHtml(ayah.text)}</p>
         <div style="background:var(--bg-elevated);padding:10px 12px;border-radius:12px;font-size:0.86rem;line-height:1.8;border:1px solid var(--gold-soft);">
-          <strong class="text-gold">التفسير الميسر:</strong> ${escapeHtml(ayah.tafsir)}
+          <strong class="text-gold">التفسير الميسر:</strong> ${ayah.tafsir ? escapeHtml(ayah.tafsir) : `<span class="text-muted">غير محمّل بعد — </span><button class="chip active" style="padding:2px 8px;font-size:0.72rem;" data-action="load-surah-tafsir" data-surah="${surah.id}">تحميل التفسير</button>`}
         </div>
         <div class="flex-row flex-wrap mt-3">
           <button class="btn ${saved ? "btn-primary" : "btn-secondary"}" data-action="toggle-bookmark-modal" data-surah="${surahId}" data-ayah="${ayahNum}">
@@ -10890,9 +10915,26 @@ create policy "announcements_admin_write" on public.announcements
         return;
       }
 
+      if (action === "load-surah-tafsir") {
+        const sid = Number(target.dataset.surah);
+        if (sid) {
+          ensureFullSurahLoaded(sid, true);
+          renderApp();
+        }
+        return;
+      }
+
       if (action === "toggle-reel-tafsir") {
         const k = target.dataset.key;
         runtime.openReelTafsirKey = runtime.openReelTafsirKey === k ? null : k;
+        if (runtime.openReelTafsirKey) {
+          const [sidStr, ayahStr] = k.split(":");
+          const sid = Number(sidStr);
+          const ayahNum = Number(ayahStr);
+          const s = SURAHS.find((x) => x.id === sid);
+          const a = s && s.ayahs.find((x) => x.n === ayahNum);
+          if (s && (!a || !a.tafsir)) ensureFullSurahLoaded(sid, true);
+        }
         renderApp();
         return;
       }
