@@ -89,7 +89,7 @@
   const PROFILE = "id,name,username,email,phone,bio,avatar_char,role,status,warnings,created_at";
   const toUser = (p) => ({
     id: p.id, name: p.name, username: p.username, email: p.email || "", phone: p.phone || "",
-    bio: p.bio || "عضو في مجتمع وعينية.", avatarChar: p.avatar_char || (p.name || "و")[0],
+    bio: p.bio || "عضو في مجتمع أثر ونور.", avatarChar: p.avatar_char || (p.name || "و")[0],
     role: p.role, status: p.status, createdAt: p.created_at
   });
 
@@ -235,7 +235,7 @@
 
     state.posts = d.posts.map((p) => ({
       id: p.id, authorId: p.user_id, author: name(p.user_id),
-      role: ROLE_LABELS[(who.get(p.user_id) || {}).role] || "عضو وعينية",
+      role: ROLE_LABELS[(who.get(p.user_id) || {}).role] || "عضو أثر ونور",
       category: p.category, time: ago(p.created_at), title: p.title || "", body: p.body, cardBg: p.image_style || "",
       likes: count(p.id), liked: liked(p.id), saved: saved.has(p.id),
       comments: d.comments.filter((c) => c.post_id === p.id).reverse().map((c) => ({ id: c.id, author: name(c.user_id), text: c.body, time: ago(c.created_at) }))

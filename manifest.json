@@ -1,13 +1,13 @@
 {
-  "name": "وعينية — رفيقك للقرآن والتزكية",
-  "short_name": "وعينية",
-  "description": "منصة وعينية للقرآن والتزكية وبرامج الأربعين يومًا والمجتمع والمكتبة والمتجر.",
+  "name": "أثر ونور — رفيقك للقرآن والتزكية",
+  "short_name": "أثر ونور",
+  "description": "منصة أثر ونور للقرآن والتزكية وبرامج الأربعين يومًا والمجتمع والمكتبة والمتجر.",
   "lang": "ar",
   "dir": "rtl",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
-  "orientation": "portrait-primary",
+  "orientation": "any",
   "background_color": "#071a15",
   "theme_color": "#0d352a",
   "icons": [

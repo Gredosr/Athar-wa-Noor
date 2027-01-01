@@ -1,4 +1,4 @@
-const CACHE_NAME = "wainiyya-pwa-v4";
+const CACHE_NAME = "wainiyya-pwa-v6";
 const KEEP = [CACHE_NAME, "wainiyya-surahs-v1"];
 const PRECACHE_URLS = [
   "./", "./index.html", "./config.js", "./cloud.js", "./manifest.json",
