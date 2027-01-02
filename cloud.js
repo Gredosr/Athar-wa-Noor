@@ -203,14 +203,14 @@
     const admin = role === "owner" || role === "moderator";
     const q = (t, query) => select(t, query);
     const [people, posts, comments, likes, stories, questions, products, books, news, orders, members, reports] = await Promise.all([
-      q("public_profiles", "select=id,name,role,avatar_char&limit=1000"),
+      api("/rest/v1/rpc/get_public_profiles", { method: "POST", body: {} }),
       q("posts", "select=id,user_id,category,title,body,image_style,created_at&order=created_at.desc&limit=100"),
       q("comments", "select=id,post_id,user_id,body,created_at&order=created_at.desc&limit=500"),
       q("likes", "select=target_id,user_id&limit=5000"),
       q("stories", "select=id,user_id,text_content,bg_style,created_at&order=created_at.desc&limit=50"),
-      q("public_support_questions", "select=*&order=created_at.desc&limit=200"),
-      q("products", "select=id,seller_id,name,category,price_egp,description,icon,tag,status&order=created_at.desc&limit=200"),
-      q("books", "select=id,submitted_by,title,author,category,description,cover_bg,status&order=created_at.desc&limit=200"),
+      api("/rest/v1/rpc/get_public_support_questions", { method: "POST", body: {} }),
+      q("products", "select=*&order=created_at.desc&limit=200"),
+      q("books", "select=*&order=created_at.desc&limit=200"),
       q("announcements", "select=id,title,body,created_at&order=created_at.desc&limit=30"),
       admin ? q("orders", "select=*&order=created_at.desc&limit=200") : [],
       admin ? q("users", `select=${PROFILE}&order=created_at.desc&limit=1000`) : [],
@@ -255,13 +255,13 @@
     const product = (p) => ({
       id: p.id, ownerId: p.seller_id, name: p.name, category: p.category, priceNum: Number(p.price_egp),
       price: `${Number(p.price_egp)} ج.م`, desc: p.description || "", icon: p.icon || "🎁", tag: p.tag || "جديد",
-      status: p.status, bg: "linear-gradient(155deg,#0f4d3b,#07231b)"
+      status: p.status, image: p.image || "", bg: "linear-gradient(155deg,#0f4d3b,#07231b)"
     });
     state.storeProducts = d.products.filter((p) => p.status === "approved").map(product);
     state.sellerProducts = d.products.filter((p) => p.seller_id === d.me || p.status === "pending").map(product);
     state.submittedBooks = d.books.map((b) => ({
       id: b.id, ownerId: b.submitted_by, title: b.title, author: b.author, category: b.category,
-      desc: b.description || "", coverBg: b.cover_bg || "linear-gradient(155deg,#0f4d3b,#07231b)", status: b.status
+      desc: b.description || "", image: b.image || "", link: /^https?:\/\//i.test(b.link || "") ? b.link : "", coverBg: b.cover_bg || "linear-gradient(155deg,#0f4d3b,#07231b)", status: b.status
     }));
     state.notifications = d.news.map((a) => ({ id: a.id, title: `إعلان: ${a.title}`, body: a.body, time: ago(a.created_at), read: read.has(a.id), tab: "home" }));
 
@@ -334,6 +334,9 @@
   const me = () => session().userId;
   const val = (form, field) => (form.elements[field] ? form.elements[field].value.trim() : "");
 
+  // الحقول الاختيارية تُرسل فقط إن وُجدت
+  const extra = (f, ...names) => Object.fromEntries(names.map((n) => [n, val(f, n)]).filter(([, v]) => v));
+
   // ينفذ العملية، فإن نجحت يغلق النافذة ويعيد الجلب، وإن فشلت يُبقي ما كتبه المستخدم
   async function run(work, done, form) {
     const button = form && form.querySelector('[type="submit"]');
@@ -375,17 +378,17 @@
     "support-form": (f) => run(() => insert("reports", { user_id: me(), kind: "رسالة للإدارة", reason: val(f, "supportMsg") }), "وصلت رسالتك للإدارة", f),
     "admin-answer-q": (f) => run(() => api("/rest/v1/rpc/answer_question", { method: "POST", body: { p_id: f.dataset.id, p_answer: val(f, "answer"), p_sheikh: val(f, "sheikh") } }), "تم إرسال الإجابة", f),
     "admin-broadcast": (f) => run(() => insert("announcements", { author_id: me(), title: val(f, "title"), body: val(f, "body") }), "تم نشر الإعلان", f),
-    "submit-library-book": (f) => run(() => insert("books", { submitted_by: me(), title: val(f, "title"), author: val(f, "author"), category: val(f, "category"), description: val(f, "desc"), cover_bg: val(f, "coverBg") }), "تم إرسال الكتاب للمراجعة", f),
+    "submit-library-book": (f) => run(() => insert("books", { submitted_by: me(), title: val(f, "title"), author: val(f, "author"), category: val(f, "category"), description: val(f, "desc"), cover_bg: val(f, "coverBg"), ...extra(f, "image", "link") }), "تم إرسال الكتاب للمراجعة", f),
     "submit-seller-product": (f) => {
       const price = priceOf(val(f, "price"));
       if (!price) { showToast("أدخل سعرًا صحيحًا"); return; }
-      run(() => insert("products", { seller_id: me(), name: val(f, "name"), category: val(f, "category"), price_egp: price, description: val(f, "desc"), icon: val(f, "icon") }), "تم إرسال منتجك للمراجعة", f);
+      run(() => insert("products", { seller_id: me(), name: val(f, "name"), category: val(f, "category"), price_egp: price, description: val(f, "desc"), icon: val(f, "icon"), ...extra(f, "image") }), "تم إرسال منتجك للمراجعة", f);
     },
     "admin-save-product": (f) => {
       const price = priceOf(val(f, "price"));
       if (!price) { showToast("أدخل سعرًا صحيحًا"); return; }
       const idx = Number(f.dataset.idx);
-      const row = { name: val(f, "name"), price_egp: price, tag: val(f, "tag") || "مميز" };
+      const row = { name: val(f, "name"), price_egp: price, tag: val(f, "tag") || "مميز", ...extra(f, "image") };
       const current = idx >= 0 ? state.storeProducts[idx] : null;
       run(() => current ? update("products", `id=eq.${current.id}`, row) : insert("products", { ...row, seller_id: me(), category: "هدايا", status: "approved" }), "تم حفظ المنتج", f);
     },

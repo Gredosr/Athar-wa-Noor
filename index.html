@@ -1085,6 +1085,9 @@
     body.reels-full .reels-viewport { position:fixed; inset:0; z-index:90; height:100dvh; border-radius:0; border:0; }
     body.reels-full .reels-viewport .reel-slide { height:100dvh; }
     body.reels-full .reels-exit { display:block; position:fixed; top:calc(10px + env(safe-area-inset-top)); left:50%; transform:translateX(-50%); z-index:91; width:36px; height:36px; border-radius:50%; background:var(--bg-elevated); border:1px solid var(--gold); color:inherit; }
+    nav.kids-nav { flex-wrap:nowrap; }
+    nav.kids-nav .kids-nav-btn { flex:1 1 0; min-width:0; padding-left:2px; padding-right:2px; font-size:0.68rem; }
+    nav.kids-nav { grid-template-columns:repeat(6,1fr) !important; }
     @keyframes fadeIn {
       from { opacity: 0; }
       to { opacity: 1; }
@@ -3173,7 +3176,17 @@
       background: rgba(16, 185, 129, 0.14);
       color: #6ee7b7;
     }
-  </style>
+      /* الوضع الليلي للأطفال (يعمل داخل وضع الأطفال فقط) */
+    html.kids-dark body:has(.kids-nav) { background: #0d1b2a !important; color: #e6eef5; }
+    html.kids-dark body:has(.kids-nav) :is(.kids-card, .kids-topbar, .kids-speech, .kids-nav, .kids-hero, .kids-day-btn, .kids-parent-btn, .kids-btn-soft, .kids-stars-pill) { background: #17293d !important; border-color: #2f4a66 !important; color: #e6eef5 !important; box-shadow: none; }
+    html.kids-dark body:has(.kids-nav) :is(.kids-card.done, .kids-btn-sun, .kids-day-btn.done) { background: #1d4436 !important; border-color: #3f8f72 !important; }
+    html.kids-dark body:has(.kids-nav) .kids-nav * { color: #e6eef5; }
+    html.kids-dark body:has(.kids-nav) :is(h1, h2, h3, [style*="color:#146347"], [style*="color:#3d6958"], [style*="color:#54806e"]) { color: #9fe6c6 !important; }
+    html.kids-dark body:has(.kids-nav) [style*="background:#fff"] { background: #22384f !important; color: #ffe8a3; }
+    html.kids-dark body:has(.kids-nav) div:has(> .kids-nav) { background: #0d1b2a !important; }
+    html.kids-dark body:has(.kids-nav) svg[viewBox="0 0 320 140"] { filter: brightness(0.75); }
+    html.kids-dark body:has(.kids-nav) .kids-nav .kids-nav-btn.active { background: #2a4d6e !important; }
+</style>
 </head>
 
 <body>
@@ -3629,6 +3642,9 @@ create table if not exists public.products (
 );
 alter table public.products add column if not exists icon text;
 alter table public.products add column if not exists tag text;
+alter table public.products add column if not exists image text;
+alter table public.books add column if not exists image text;
+alter table public.books add column if not exists link text;
 
 create table if not exists public.orders (
   id text primary key,
@@ -5272,8 +5288,7 @@ commit;
       "التفسير",
       "التصوف والتزكية",
       "كتب الأطفال",
-      "الرد على الإلحاد",
-      "الكتب المدفوعة"
+      "الرد على الإلحاد"
     ];
 
     /* هيكل بيانات جاهز للمالك لإضافة الكتب المدفوعة لاحقًا من لوحة الإدارة */
@@ -5793,6 +5808,554 @@ commit;
     })();
 
 
+    /* ===== عالم الصغار الموسّع + البحث الشامل + مركز البرامج ===== */
+    (() => {
+      const rows = (t) => t.split("\n").map((r) => r.split("|"));
+      rows(`آدم عليه السلام|خلق الله آدم أبا البشر وعلّمه الأسماء كلها. لما أخطأ لم يعاند، بل قال: ربنا ظلمنا أنفسنا، فتاب الله عليه.|لما نغلط نعتذر بسرعة
+نوح عليه السلام|دعا قومه إلى عبادة الله سنين طويلة جدًا بصبر، ثم أمره الله ببناء السفينة فنجا المؤمنون من الطوفان.|الصبر وعدم اليأس
+هود عليه السلام|أرسله الله إلى قوم عاد وكانوا أقوياء فتكبروا. نصحهم بلطف، فلما أصروا جاءتهم ريح شديدة ونجّى الله المؤمنين.|القوة لا تعني التكبر
+صالح عليه السلام|أرسله الله إلى ثمود، وجعل لهم الناقة آية، وأمرهم ألا يؤذوها فخالفوا. ونجّى الله صالحًا ومن آمن معه.|نحترم أوامر الله
+إبراهيم عليه السلام|عرف أن الأصنام لا تنفع ولا تضر فدعا إلى الله وحده. وألقاه قومه في النار فجعلها الله بردًا وسلامًا.|الثقة بالله
+إسماعيل عليه السلام|ساعد أباه إبراهيم في رفع قواعد الكعبة، وكانا يدعوان: ربنا تقبل منا. وكان صادق الوعد.|نساعد أهلنا ونوفي بوعدنا
+لوط عليه السلام|دعا قومه إلى ترك المعاصي والطهارة، فلم يسمعوا له، فنجّاه الله ومن آمن.|نثبت على الصواب ولو خالفنا الناس
+إسحاق ويعقوب|كانا نبيين صالحين، ويعقوب أوصى أبناءه أن يعبدوا الله وحده.|التوحيد أغلى وصية
+يوسف عليه السلام|رأى رؤيا جميلة، وحسده إخوته فألقوه في البئر، فصبر حتى صار أمينًا على خزائن مصر ثم سامحهم.|المسامحة
+أيوب عليه السلام|مرض طويلًا وصبر ولم يشتكِ إلا إلى الله، فشفاه الله وعوضه خيرًا.|الصبر على المرض
+شعيب عليه السلام|أمر قومه ألا يغشوا في الميزان وأن يعطوا الناس حقوقهم.|الأمانة وعدم الغش
+موسى عليه السلام|ربّاه الله في بيت فرعون، ثم أرسله إليه. وشق الله له البحر بعصاه فنجا المؤمنون.|الله ينصر من يتوكل عليه
+هارون عليه السلام|طلب موسى من الله أن يكون أخوه هارون معينًا له، فكانا يدعوان معًا.|التعاون بين الإخوة
+داود عليه السلام|أعطاه الله صوتًا جميلًا بالتسبيح، وكانت الجبال والطير تسبح معه، وكان يأكل من عمل يده.|العمل والتسبيح
+سليمان عليه السلام|علّمه الله لغة الطير، وسمع كلام النملة فتبسم وشكر ربه.|شكر النعمة
+إلياس واليسع|دعوا قومهما إلى ترك عبادة الأصنام وعبادة الله وحده.|نقول الحق بأدب
+يونس عليه السلام|ابتلعه الحوت فدعا في الظلمات: لا إله إلا أنت سبحانك إني كنت من الظالمين، فنجاه الله.|الدعاء وقت الشدة
+زكريا ويحيى|دعا زكريا ربه أن يرزقه ولدًا وهو كبير، فرزقه يحيى، وكان يحيى بارًا بوالديه.|لا نيأس من الدعاء
+عيسى عليه السلام|ولدته مريم الطاهرة بمعجزة، وتكلم في المهد فقال: إني عبد الله. وكان يشفي المرضى بإذن الله.|بر الأم
+أصحاب الكهف|فتية آمنوا بالله ولجأوا إلى كهف، فأنامهم الله سنين طويلة ثم أيقظهم آية للناس.|اختيار الصحبة الصالحة
+عام الفيل|جاء أبرهة بجيش وفيل ليهدم الكعبة، فأرسل الله عليهم طيرًا أبابيل. وفي ذلك العام وُلد النبي ﷺ.|الله يحمي بيته
+غار حراء|كان النبي ﷺ يتعبد في الغار، فجاءه جبريل وأول ما نزل: اقرأ. فطمأنته خديجة رضي الله عنها.|قيمة العلم
+الهجرة|خرج النبي ﷺ مع أبي بكر إلى المدينة، واختبآ في غار ثور، وقال له: لا تحزن إن الله معنا.|الصداقة والتوكل
+فتح مكة|دخل النبي ﷺ مكة متواضعًا، وعفا عمن آذوه.|العفو عند القدرة`).forEach(([title, story, lesson], i) => KIDS_SEERAH.push({ id: "ks-x" + i, title, story, lesson }));
+
+      rows(`من ربي؟|ربي الله الذي خلقني ورزقني ورباني بنعمه.
+ما ديني؟|ديني الإسلام، وهو أن أعبد الله وحده وأطيعه.
+من نبيي؟|نبيي محمد ﷺ، رسول الله إلى الناس جميعًا.
+أركان الإيمان|أؤمن بالله، وملائكته، وكتبه، ورسله، واليوم الآخر، والقدر خيره وشره.
+الملائكة|خلقهم الله من نور، لا يعصونه، ومنهم جبريل الذي ينزل بالوحي.
+الكتب|أنزل الله التوراة والإنجيل والزبور، وآخرها القرآن الذي حفظه.
+اليوم الآخر|يوم يحاسبنا الله بعدله، والجنة جزاء المؤمنين.
+الإحسان|أن تعبد الله كأنك تراه، فإن لم تكن تراه فإنه يراك.
+لمن أدعو؟|أدعو الله وحده، فهو يسمعني في كل وقت.
+أين الله؟|الله فوق سماواته، عليم بكل شيء، ويعلم ما في قلوبنا.`).forEach(([title, text], i) => KIDS_CREED.push({ id: "kc-x" + i, title, text }));
+
+      rows(`عند الاستيقاظ|الْحَمْدُ لِلَّهِ الَّذِي أَحْيَانَا بَعْدَ مَا أَمَاتَنَا وَإِلَيْهِ النُّشُورُ
+عند النوم|بِاسْمِكَ اللَّهُمَّ أَمُوتُ وَأَحْيَا
+دخول الخلاء|اللَّهُمَّ إِنِّي أَعُوذُ بِكَ مِنَ الْخُبُثِ وَالْخَبَائِثِ
+الخروج من الخلاء|غُفْرَانَكَ
+الخروج من البيت|بِسْمِ اللَّهِ، تَوَكَّلْتُ عَلَى اللَّهِ، وَلَا حَوْلَ وَلَا قُوَّةَ إِلَّا بِاللَّهِ
+دخول المسجد|اللَّهُمَّ افْتَحْ لِي أَبْوَابَ رَحْمَتِكَ
+الخروج من المسجد|اللَّهُمَّ إِنِّي أَسْأَلُكَ مِنْ فَضْلِكَ
+ركوب السيارة|سُبْحَانَ الَّذِي سَخَّرَ لَنَا هَذَا وَمَا كُنَّا لَهُ مُقْرِنِينَ، وَإِنَّا إِلَى رَبِّنَا لَمُنْقَلِبُونَ
+للوالدين|رَبِّ ارْحَمْهُمَا كَمَا رَبَّيَانِي صَغِيرًا
+طلب العلم|رَبِّ زِدْنِي عِلْمًا`).forEach(([when, text], i) => KIDS_ADHKAR.push({ id: "kad-x" + i, text: `${text} (${when})`, target: 1 }));
+
+      rows(`🚰|لا تسرف في الماء|أغلق الصنبور وأنت تفرك يديك أو أسنانك.
+🐈|الرفق بالحيوان|ضع ماءً لقطة أو عصفور ولا تؤذِ أي حيوان.
+🧹|النظافة|رتب سريرك وألعابك، فالإسلام يحب النظافة.
+🍽️|آداب الطعام|سمِّ الله، وكل بيمينك، ومما يليك.
+👋|السلام|ابدأ بالسلام على من تعرف ومن لا تعرف من أهلك ومعلميك.
+😌|لا تغضب|إذا غضبت استعذ بالله واجلس واهدأ.
+🤐|حفظ اللسان|قل خيرًا أو اسكت، ولا تسخر من أحد.
+🚪|الاستئذان|اطرق الباب وانتظر الإذن قبل الدخول.
+🎁|المشاركة|شارك إخوتك وأصحابك فيما تحب.
+🛡️|جسمي أمانة|لا يلمس أحد عورتك، وقل: لا، وأخبر ماما أو بابا فورًا ولو طلب منك كتمان السر.`).forEach(([icon, title, text], i) => KIDS_AWARENESS.push({ id: "ka-x" + i, icon, title, text }));
+
+      rows(`من النبي الذي كلّم الله؟|موسى عليه السلام|نوح عليه السلام|هود عليه السلام
+من النبي الذي أُلقي في النار فلم تحرقه؟|إبراهيم عليه السلام|آدم عليه السلام|يوسف عليه السلام
+ما قبلة المسلمين؟|الكعبة المشرفة|الجبل|القمر
+كم عدد سور القرآن؟|114|100|30
+ما أطول سورة؟|البقرة|الفاتحة|الإخلاص
+ما أقصر سورة؟|الكوثر|البقرة|يوسف
+من زوجة النبي الأولى؟|خديجة رضي الله عنها|عائشة رضي الله عنها|حفصة رضي الله عنها
+ماذا نقول إذا سمعنا العاطس يحمد الله؟|يرحمك الله|صباح الخير|سبحان الله
+أي صلاة ركعتان؟|الفجر|الظهر|العشاء
+أي صلاة ثلاث ركعات؟|المغرب|العصر|الفجر
+بماذا نتوضأ؟|بالماء|بالعصير|بالهواء
+من الملك الذي ينزل بالوحي؟|جبريل عليه السلام|ميكائيل عليه السلام|إسرافيل عليه السلام`).forEach((r) => KIDS_QUIZ.push(r));
+    })();
+
+    const KIDS_STEPS = {
+      wudu: ["💧 انوِ الوضوء وقل: بسم الله", "🤲 اغسل كفيك ثلاثًا", "👄 تمضمض واستنشق", "🙂 اغسل وجهك", "💪 اغسل يديك إلى المرفقين، اليمنى ثم اليسرى", "🧒 امسح رأسك وأذنيك", "🦶 اغسل رجليك إلى الكعبين", "☝️ قل: أشهد أن لا إله إلا الله وأشهد أن محمدًا عبده ورسوله"],
+      salah: ["🧭 توضأ واستقبل القبلة وانوِ", "🙌 كبّر: الله أكبر", "📖 اقرأ الفاتحة وسورة قصيرة", "🙇 اركع وقل: سبحان ربي العظيم", "🧍 ارفع وقل: سمع الله لمن حمده، ربنا ولك الحمد", "🕌 اسجد وقل: سبحان ربي الأعلى", "🧎 اجلس وقل: رب اغفر لي، ثم اسجد ثانية", "☝️ اقرأ التشهد والصلاة على النبي ﷺ", "👈 سلّم يمينًا ثم يسارًا"]
+    };
+    const KIDS_SURAH_IDS = [1, 93, 94, 95, 97, 99, 101, 102, 103, 104, 105, 106, 107, 108, 109, 110, 111, 112, 113, 114];
+    let kidsAudio = null;
+    function stopKidsAudio() { if (kidsAudio) { kidsAudio.pause(); kidsAudio = null; } runtime.kidsSurah = null; }
+    function playKidsSurah(s, n) {
+      const pad = (x) => String(x).padStart(3, "0");
+      if (kidsAudio) kidsAudio.pause();
+      runtime.kidsSurah = s.id;
+      kidsAudio = new Audio(`https://everyayah.com/data/Husary_Muallim_128kbps/${pad(s.id)}${pad(n)}.mp3`);
+      kidsAudio.onended = () => { if (state.kids.active && n < s.totalAyahs) playKidsSurah(s, n + 1); else { stopKidsAudio(); renderApp(); } };
+      kidsAudio.play().catch(() => { stopKidsAudio(); renderApp(); showToast("تعذر تشغيل التلاوة — تحقق من الإنترنت"); });
+    }
+    function renderKidsLearn() {
+      const h = (t) => `<h3 style="margin:14px 4px 10px;color:#146347;font-size:1.2rem;">${t}</h3>`;
+      const stepper = (key, name) => {
+        const list = KIDS_STEPS[key], i = (runtime.kidsStep || {})[key] || 0;
+        return `${h(name)}<div class="kids-card" style="text-align:center;">
+          <div style="font-size:0.8rem;font-weight:800;color:#54806e;">الخطوة ${i + 1} من ${list.length}</div>
+          <p style="font-size:1.25rem;font-weight:800;line-height:1.9;min-height:76px;">${list[i]}</p>
+          <button class="kids-btn" style="width:100%;" data-action="kids-step" data-key="${key}">${i + 1 === list.length ? "أتممتها! ابدأ من جديد ⭐" : "الخطوة التالية ←"}</button></div>`;
+      };
+      return `${renderKidsMemory()}${stepper("wudu", "💧 أتعلم الوضوء")}${stepper("salah", "🕌 أتعلم الصلاة")}
+        ${h("📖 أسمع وأردد (الشيخ الحصري المعلّم)")}
+        <div class="cards-grid cards-grid-3">${KIDS_SURAH_IDS.map((id) => { const s = SURAHS.find((x) => x.id === id); if (!s) return ""; const on = runtime.kidsSurah === id;
+          return `<button class="kids-btn ${on ? "kids-btn-sun" : "kids-btn-soft"}" data-action="kids-surah" data-id="${id}">${on ? "⏸" : "▶"} ${s.name}</button>`; }).join("")}</div>`;
+    }
+
+    /* ---- مركز البرامج ---- */
+    function renderProgramsHub() {
+      const ilt = state.iltizam, gate = readGate();
+      const today = (k) => (gate.days[k] || []).includes(dayKey());
+      const tasks = [
+        ["أذكار الصباح", (state.progress.adhkarProgress.morning || []).length >= MORNING_ADHKAR.length, "worship", "adhkar"],
+        ["أذكار المساء", (state.progress.adhkarProgress.evening || []).length >= EVENING_ADHKAR.length, "worship", "adhkar"],
+        ["درس توعوي", today("tawawe"), "tawawe", ""]
+      ];
+      const done = tasks.filter((t) => t[1]).length;
+      const card = (icon, title, sub, sec, w) => `<button class="surah-row" data-action="open-prog" data-sec="${sec}" data-sub="${w || ""}">
+        <div class="flex-row"><span style="font-size:1.6rem;">${icon}</span><div><div class="fw-700">${title}</div><div class="text-xs text-muted">${sub}</div></div></div><span class="text-gold">←</span></button>`;
+      return `<div class="islamic-card islamic-card-gold mb-3">
+          <div class="flex-between"><strong class="text-gold">مهامك اليوم</strong><span class="text-xs">${done} من ${tasks.length}</span></div>
+          <div class="progress-track" style="margin:8px 0;"><div class="progress-fill" style="width:${Math.round(done / tasks.length * 100)}%;"></div></div>
+          ${tasks.map(([t, ok, sec, w]) => `<button class="commit-check-row ${ok ? "checked" : ""}" style="width:100%;" data-action="open-prog" data-sec="${sec}" data-sub="${w}">${ok ? "✅" : "⬜"} ${t}</button>`).join("")}
+        </div>
+        ${renderStarDivider("برامج الأربعين")}
+        <div class="cards-grid cards-grid-2">
+          ${card("🌟", "توعوي", "العقيدة والسيرة في 40 يومًا", "tawawe")}
+          ${card("🌿", "التزام", "أذكار وسنن وورد يومي", "iltizam")}
+          ${card("📚", "الدروس والدورات", "قرآن وتزكية وفقه وسيرة", "programs")}
+        </div>
+        ${renderStarDivider("عباداتي")}
+        <div class="cards-grid cards-grid-3">
+          ${[["🤲", "الأذكار", "adhkar"], ["💚", "الأدعية", "duas"], ["📿", "المسبحة", "tasbih"], ["📖", "الختمة", "khatma"], ["🌙", "الصيام", "fasting"], ["🪙", "الزكاة", "zakat"]].map(([i, t, w]) => card(i, t, "", "worship", w)).join("")}
+        </div>`;
+    }
+
+    /* ---- البحث الشامل: كل الأقسام ونص القرآن كاملًا ---- */
+    let quranIndex = null, quranLoading = false;
+    async function loadQuranIndex() {
+      if (quranIndex || quranLoading) return;
+      quranLoading = true;
+      try {
+        const url = "https://api.alquran.cloud/v1/quran/quran-simple-clean";
+        let cache = null, res = null;
+        try { cache = await caches.open("wainiyya-surahs-v1"); res = await cache.match(url); } catch (e) {}
+        if (!res) { res = await fetch(url); if (!res.ok) throw new Error(); if (cache) cache.put(url, res.clone()); }
+        const json = await res.json();
+        quranIndex = json.data.surahs.flatMap((s) => s.ayahs.map((a) => ({ s: s.number, n: a.numberInSurah, t: a.text })));
+      } catch (e) { showToast("تعذر تحميل فهرس القرآن — تحقق من الإنترنت"); }
+      quranLoading = false;
+      const inp = document.getElementById("globalSearchPageInput");
+      if (quranIndex && inp) inp.dispatchEvent(new Event("input", { bubbles: true }));
+    }
+    function extraSearchItems(query, match) {
+      const out = [];
+      const add = (type, title, snippet, action) => { if (match(title + " " + snippet)) out.push({ type, title, snippet, action }); };
+      const tab = (t) => `data-action="go-tab" data-tab="${t}"`;
+      [["المصحف قراءة القرآن سور ريلز", "mushaf"], ["البرامج الأذكار الختمة الصيام الزكاة المسبحة الأدعية التزام توعوي", "programs"], ["المكتبة كتب", "library"], ["رد الشبهات الإلحاد", "refute"], ["الدعم النفسي أسئلة مجهول شيخ", "support"], ["المجتمع منشورات استوري", "community"], ["المتجر شراء منتجات", "store"], ["حسابي الإعدادات", "account"]]
+        .forEach(([t, id]) => add("الأقسام", t, "افتح القسم", tab(id)));
+      [...MORNING_ADHKAR.map((a) => ["أذكار الصباح", a]), ...EVENING_ADHKAR.map((a) => ["أذكار المساء", a])]
+        .forEach(([name, a]) => add("الأذكار", name, a.text, `data-action="open-prog" data-sec="worship" data-sub="adhkar"`));
+      DUAS_LIBRARY.forEach((d) => add("الأدعية", d.title, d.text, `data-action="open-prog" data-sec="worship" data-sub="duas"`));
+      PROGRAMS.forEach((p) => add("البرامج", p.title, p.desc, `data-action="open-program" data-program="${p.id}"`));
+      FORTY_DAY_PROGRAMS.forEach((p) => p.sampleLessons.forEach((l) => add("البرامج", p.title || "برنامج الأربعين", l, tab("programs"))));
+      const kids = `data-action="enter-kids-mode"`;
+      KIDS_SEERAH.forEach((k) => add("الأطفال", k.title, k.story, kids));
+      KIDS_CREED.forEach((k) => add("الأطفال", k.title, k.text, kids));
+      ASMA.forEach((n) => add("الأسماء الحسنى", n, "من أسماء الله الحسنى", `data-action="open-asma"`));
+      if (quranIndex) {
+        let hits = 0;
+        for (const a of quranIndex) {
+          if (hits >= 100) break;
+          if (!match(a.t)) continue;
+          hits++;
+          const s = SURAHS.find((x) => x.id === a.s);
+          out.unshift({ type: "القرآن", title: `سورة ${s.name}: ${a.n}`, snippet: a.t, action: `data-action="open-surah" data-surah="${a.s}" data-ayah="${a.n}"` });
+        }
+      }
+      return out;
+    }
+
+    document.addEventListener("click", (e) => {
+      const el = e.target.closest("[data-action]");
+      if (!el) return;
+      const act = el.dataset.action;
+      if (act === "open-search") loadQuranIndex();
+      else if (act === "exit-kids-mode") stopKidsAudio();
+      else if (act === "kids-set-tab") stopKidsAudio();
+      else if (act === "kids-step") {
+        const k = el.dataset.key; runtime.kidsStep = runtime.kidsStep || {};
+        runtime.kidsStep[k] = ((runtime.kidsStep[k] || 0) + 1) % KIDS_STEPS[k].length; renderApp();
+      } else if (act === "kids-surah") {
+        const s = SURAHS.find((x) => x.id === Number(el.dataset.id));
+        if (runtime.kidsSurah === s.id) stopKidsAudio(); else playKidsSurah(s, 1);
+        renderApp();
+      } else if (act === "kids-day") {
+        const d = Number(el.dataset.day), done = state.kids.fortyDone.includes(d);
+        openModal(`اليوم ${d}`, `<div style="text-align:center;"><p class="fw-700 text-gold" style="font-size:1.2rem;">${escapeHtml(KIDS_40_TITLES[d - 1])}</p>
+          <p class="text-sm" style="line-height:2;">${escapeHtml(KIDS_SEERAH[(d - 1) % KIDS_SEERAH.length].title)}: ${escapeHtml(KIDS_SEERAH[(d - 1) % KIDS_SEERAH.length].story)}</p>
+          <p class="text-sm">🎯 مهمتك: ${escapeHtml(KIDS_AWARENESS[(d - 1) % KIDS_AWARENESS.length].text)}</p>
+          ${done ? "<p>✅ أنجزته</p>" : `<button class="btn btn-primary" data-action="kids-day-done" data-day="${d}">أنجزت المهمة ⭐</button>`}</div>`);
+      } else if (act === "kids-day-done") {
+        closeModal();
+        const b = document.createElement("button"); b.dataset.action = "kids-toggle-day"; b.dataset.day = el.dataset.day;
+        document.getElementById("appMain").appendChild(b); b.click(); b.remove();
+      } else if (act === "open-prog") {
+        state.activeTab = "programs"; state.selectedProgramId = null;
+        runtime.programsSectionTab = el.dataset.sec; if (el.dataset.sub) runtime.worshipSubTab = el.dataset.sub;
+        renderApp(); window.scrollTo({ top: 0 });
+      }
+    });
+
+
+    /* ===== رسومات قصص الأطفال (مشاهد بلا أشخاص) + لعبة الذاكرة + قارئ الحديث ===== */
+    const KIDS_ART = (() => {
+      const wrap = (sky, body) => `<svg viewBox="0 0 320 140" width="100%" style="border-radius:16px;display:block;margin-bottom:10px;" aria-hidden="true"><rect width="320" height="140" fill="${sky}"/>${body}</svg>`;
+      const sand = '<path d="M0 105Q80 82 160 104T320 98V140H0Z" fill="#e9c46a"/>';
+      const grass = '<path d="M0 108Q90 86 180 108T320 100V140H0Z" fill="#6ab04c"/>';
+      const sea = '<path d="M0 98q20-12 40 0t40 0t40 0t40 0t40 0t40 0t40 0t40 0V140H0Z" fill="#2e86c1"/>';
+      const sun = '<circle cx="270" cy="34" r="20" fill="#ffd54f"/>';
+      const stars = [30,70,120,190,230,290].map((x, i) => `<circle cx="${x}" cy="${18 + (i % 3) * 14}" r="2.5" fill="#fff"/>`).join("");
+      const moon = '<path d="M262 18a22 22 0 1 0 20 34a18 18 0 1 1-20-34z" fill="#ffe082"/>';
+      const palm = (x) => `<path d="M${x} 112q6-30 2-55" stroke="#8d5524" stroke-width="7" fill="none"/><path d="M${x+2} 57q-28-14-38 8q22-10 38-8q-12-30-34-24q24 2 34 24q10-30 36-22q-24 0-36 22q26-8 36 14q-20-16-36-14z" fill="#2e7d32"/>`;
+      const mount = '<path d="M40 112L130 28L220 112Z" fill="#8d6e63"/><path d="M160 112L235 48L310 112Z" fill="#a1887f"/>';
+      return {
+        ship: wrap("#b3e5fc", sun + sea + '<path d="M80 92h160l-26 28h-108Z" fill="#8d5524"/><rect x="125" y="68" width="70" height="24" fill="#a1662f"/><path d="M160 68V20l46 36Z" fill="#fff"/>'),
+        fire: wrap("#ffe0b2", sand + '<path d="M160 30q40 40 26 66q-8 16-26 16t-28-16q-14-26 8-46q2 18 14 20q-12-18 6-40z" fill="#ff7043"/><path d="M160 66q18 20 10 34q-10 12-22 0q-8-14 12-34z" fill="#ffd54f"/>'),
+        kaaba: wrap("#c8e6f5", sun + sand + '<rect x="122" y="48" width="76" height="66" fill="#212121"/><rect x="122" y="62" width="76" height="9" fill="#d4af37"/><rect x="170" y="86" width="16" height="28" fill="#d4af37"/>'),
+        whale: wrap("#1a4f76", moon + stars + sea + '<path d="M80 108q40-46 110-22q14 6 30-16q2 20-8 28q14 6 8 22q-14-12-26-8q-50 30-114-4z" fill="#90caf9"/><circle cx="108" cy="100" r="4" fill="#0d2b45"/>'),
+        cave: wrap("#283593", moon + stars + mount + '<path d="M108 112q2-40 24-42q24 2 26 42Z" fill="#1b1b1b"/>'),
+        sea: wrap("#b3e5fc", sun + '<path d="M0 40q60-20 110 10L128 140H0Z" fill="#2e86c1"/><path d="M320 40q-60-20-110 10L192 140h128Z" fill="#2e86c1"/><path d="M128 140L148 55h24l20 85Z" fill="#e9c46a"/>'),
+        well: wrap("#c8e6f5", sun + sand + palm(60) + '<rect x="160" y="82" width="62" height="34" rx="6" fill="#9e9e9e"/><ellipse cx="191" cy="82" rx="31" ry="8" fill="#37474f"/><path d="M164 82V48h54v34M158 48h66" stroke="#6d4c41" stroke-width="5" fill="none"/>'),
+        garden: wrap("#d6f5ff", sun + grass + palm(70) + palm(240) + [130,160,190].map((x) => `<circle cx="${x}" cy="112" r="7" fill="#ec407a"/><circle cx="${x}" cy="112" r="2.5" fill="#fff59d"/>`).join("")),
+        birds: wrap("#ffe9c2", sun + sand + [[60,40],[110,28],[155,50],[205,32]].map(([x, y]) => `<path d="M${x} ${y}q10-10 18 0q8-10 18 0" stroke="#37474f" stroke-width="4" fill="none"/>`).join("")),
+        desert: wrap("#ffd7a8", sun + sand + palm(250) + '<path d="M0 120Q120 92 320 122V140H0Z" fill="#d4a24c"/>'),
+        night: wrap("#1c2541", moon + stars + sand + palm(60))
+      };
+    })();
+    const kidsArt = (s) => {
+      const t = s.title;
+      const key = /نوح/.test(t) ? "ship" : /إبراهيم/.test(t) ? "fire" : /إسماعيل|فتح مكة/.test(t) ? "kaaba" : /يونس/.test(t) ? "whale" : /الكهف|حراء|الهجرة/.test(t) ? "cave" : /موسى|هارون/.test(t) ? "sea" : /يوسف/.test(t) ? "well" : /الفيل|سليمان|داود/.test(t) ? "birds" : /آدم|أيوب|الحيوان|الأطفال/.test(t) ? "garden" : /زكريا|إسحاق|عيسى|الصادق/.test(t) ? "night" : "desert";
+      return KIDS_ART[key];
+    };
+
+    const MEMO_ICONS = ["🕋", "🌙", "📖", "🕌", "⭐", "🐪"];
+    const shuffled = (a) => a.map((v) => [Math.random(), v]).sort((x, y) => x[0] - y[0]).map((x) => x[1]);
+    function renderKidsMemory() {
+      const g = runtime.memo || (runtime.memo = { cards: shuffled([...MEMO_ICONS, ...MEMO_ICONS]), open: [], found: [] });
+      return `<div class="kids-card" style="margin-bottom:14px;text-align:center;">
+        <div style="font-weight:800;color:#146347;margin-bottom:8px;">🧠 لعبة الذاكرة: اعثر على المتشابهين</div>
+        <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:8px;max-width:360px;margin:auto;">
+          ${g.cards.map((c, i) => `<button class="kids-btn kids-btn-soft" style="font-size:1.6rem;padding:14px 0;" data-action="kids-memo" data-i="${i}">${g.open.includes(i) || g.found.includes(i) ? c : "❔"}</button>`).join("")}
+        </div>
+        ${g.found.length === g.cards.length ? `<button class="kids-btn" style="margin-top:10px;" data-action="kids-memo-new">أحسنت! العب من جديد</button>` : ""}
+      </div>`;
+    }
+
+    const HADITH_BOOKS = { nawawi: ["الأربعون النووية", 0], bukhari: ["صحيح البخاري", 97], muslim: ["صحيح مسلم", 56] };
+    async function openHadith(book, section) {
+      const [name, count] = HADITH_BOOKS[book];
+      if (count && !section) {
+        openModal(name, `<p class="text-sm text-secondary">اختر رقم الكتاب داخل «${name}»:</p><div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(58px,1fr));gap:6px;">
+          ${Array.from({ length: count }, (_, i) => `<button class="btn btn-secondary" data-action="hadith-open" data-book="${book}" data-sec="${i + 1}">${i + 1}</button>`).join("")}</div>`);
+        return;
+      }
+      openModal(name, '<p class="text-sm" style="text-align:center;">جاري التحميل...</p>');
+      const url = `https://cdn.jsdelivr.net/gh/fawazahmed0/hadith-api@1/editions/ara-${book}${count ? "/sections/" + section : ""}.json`;
+      try {
+        let cache = null, res = null;
+        try { cache = await caches.open("wainiyya-surahs-v1"); res = await cache.match(url); } catch (e) {}
+        if (!res) { res = await fetch(url); if (!res.ok) throw new Error(); if (cache) cache.put(url, res.clone()); }
+        const list = (await res.json()).hadiths.filter((h) => h.text);
+        openModal(count ? `${name} — ${section}` : name, `
+          ${count ? `<button class="btn btn-secondary mb-2" data-action="hadith-open" data-book="${book}">→ قائمة الكتب</button>` : ""}
+          ${list.map((h) => `<div class="islamic-card mb-2"><span class="badge">${escapeHtml(String(h.hadithnumber))}</span><p class="amiri-font" style="font-size:1.2rem;line-height:2.1;white-space:pre-wrap;">${escapeHtml(h.text)}</p></div>`).join("")}`);
+      } catch (e) {
+        openModal(name, '<p class="text-sm" style="text-align:center;">تعذر التحميل. تحقق من اتصال الإنترنت وحاول مرة أخرى.</p>');
+      }
+    }
+
+    document.addEventListener("click", (e) => {
+      const el = e.target.closest("[data-action]");
+      if (!el) return;
+      const act = el.dataset.action;
+      if (act === "hadith-open") openHadith(el.dataset.book, Number(el.dataset.sec) || 0);
+      else if (act === "kids-memo-new") { runtime.memo = null; renderApp(); }
+      else if (act === "kids-memo") {
+        const g = runtime.memo, i = Number(el.dataset.i);
+        if (g.found.includes(i) || g.open.includes(i) || g.open.length === 2) return;
+        g.open.push(i); renderApp();
+        if (g.open.length < 2) return;
+        const [a, b] = g.open;
+        if (g.cards[a] === g.cards[b]) {
+          g.found.push(a, b); g.open = [];
+          if (g.found.length === g.cards.length) showToast("ممتاز! وجدتها كلها 🎉");
+          renderApp();
+        } else setTimeout(() => { g.open = []; if (state.kids.active) renderApp(); }, 800);
+      }
+    });
+
+
+    /* ===== ركن الإلحاد + مشاركة الآية + شهادة الأطفال + سؤال بعد الدرس ===== */
+    const HAITHAM_CHANNEL = "https://www.youtube.com/@Dr.Haitham_Talaat";
+    const ATHEISM_RISALAS = [
+      ["الرد على أشهر شبهات الملحدين", "مختصر، مناسب للبداية", "https://islamcontent.com/storage/contents/106784/ar-ashhar-shubuhat-almulhidin.docx"],
+      ["بصائر: مشروع في نقد الإلحاد وإثبات الإسلام", "موسّع", "https://arrawdah.byenah.com/storage/contents/21084/ar-basaer.pdf"],
+      ["لصوص الآخرة", "نشأة الإلحاد وأشهر دعاواه", "https://islamcontent.com/storage/contents/8095/ar-atheists-thieves-of-the-hereafter.pdf"],
+      ["إما الإيمان وإما الفوضى", "ماذا يترتب على الإلحاد", "https://saaid.org/book/22/16037.pdf"]
+    ];
+    `وجود الله|ما معنى أن الإيمان بالله فطرة؟|في داخل الإنسان ميل طبيعي للإيمان بخالق.|يظهر ذلك في لجوء كثير من الناس إلى الله عند الشدة. قال تعالى: «فطرة الله التي فطر الناس عليها».
+وجود الله|الكون بدأ من لا شيء، فما المشكلة؟|العدم لا يفعل شيئًا.|«لا شيء» لا قدرة له ولا إرادة، فلا يُنتج شيئًا. وما يسمى أحيانًا فراغًا في الفيزياء له قوانين وطاقة، فليس عدمًا.
+وجود الله|قوانين الطبيعة تكفي، فلماذا الإله؟|القانون يصف ما يحدث ولا يوجده.|قانون الجاذبية يصف حركة التفاحة، لكنه لم يخلق التفاحة ولا الأرض. والسؤال: من أوجد الأشياء وقوانينها؟
+وجود الله|لماذا لا يُظهر الله نفسه للجميع؟|الدنيا دار اختيار، والأدلة تكفي من أراد الحق.|لو انكشف الغيب لصار الإيمان اضطرارًا ولم يبق للاختيار معنى.
+وجود الله|ألا يكون الإله من اختراع البشر؟|انتشار الفكرة لا يدل على كذبها.|أن يتمنى الإنسان شيئًا لا يعني أنه غير موجود، كما لا يعني أنه موجود. المرجع هو الدليل.
+العلم والإيمان|هل كل ما لا يثبت بالتجربة خرافة؟|هذه القاعدة نفسها لا تثبت بالتجربة.|الرياضيات والأخلاق والتاريخ تُعرف بطرق غير المعمل. التجربة طريق مهم للمعرفة، وليست الطريق الوحيد.
+العلم والإيمان|العلم سيجيب يومًا عن كل شيء|هذا وعد وليس دليلًا.|العلم يدرس ما داخل الكون. سؤال «لماذا يوجد كون أصلًا؟» خارج أدوات التجربة.
+العلم والإيمان|هل العلماء كلهم ملحدون؟|لا، ومن العلماء مؤمنون كثيرون.|تاريخ العلم فيه مسلمون وغيرهم آمنوا بالخالق. والعبرة على كل حال بالدليل لا بعدد القائلين.
+الأخلاق|إذا لم يوجد إله فما الذي يجعل الظلم خطأ؟|المادة وحدها لا تقول «ينبغي».|يمكن وصف ما يفعله الناس، أما الإلزام بالعدل ولو على حساب المصلحة فيحتاج إلى مرجع أعلى.
+الأخلاق|أنا إنسان جيد، فلماذا أحتاج الدين؟|الأخلاق مع الناس جزء، وحق الخالق جزء.|من أحسن إلى الناس ونسي من خلقه ورزقه فقد ترك أعظم حق. والدين يجمع الأمرين.
+مشكلة الشر|لو كان الله رحيمًا لمنع كل ألم|قد يكون وراء الألم حكمة لا نراها.|الطبيب يؤلم المريض لينفعه. وعدم علمنا بالحكمة لا يعني عدم وجودها، وفي الآخرة تعويض وعدل.
+مشكلة الشر|الملحد مرتاح لأنه لا يسأل لماذا|إنكار الإله لا يرفع الألم، بل يرفع الأمل.|بدون آخرة يضيع حق المظلوم للأبد. الإيمان يقول إن العدل قادم.
+مشكلة الشر|لماذا يخلق الله من يعلم أنه سيكفر؟|علم الله لا يجبر أحدًا.|أعطى الله كل إنسان عقلًا واختيارًا وأرسل الرسل، والحساب على ما اختاره الإنسان.
+النبوة|لماذا لا يكون النبي ﷺ مجرد عبقري؟|العبقرية لا تفسر الصدق الطويل والأخبار الغيبية.|عُرف بالأمانة قبل البعثة، وتحمل الأذى ولم يتنازل مقابل المال والملك.
+النبوة|لماذا نحتاج رسلًا ولدينا عقل؟|العقل يدل على الخالق ولا يعرف وحده ماذا يريد منا.|الرسل يبينون كيف نعبده، وما بعد الموت، ويقيمون الحجة.
+الوحي|لماذا لم ينزل القرآن مرة واحدة؟|ليثبّت القلوب ويواكب الأحداث.|قال تعالى: «كذلك لنثبت به فؤادك». وذلك أيسر للحفظ والعمل.
+التشريع|لماذا العبادات بهيئة محددة؟|لأنها طاعة، والطاعة تكون كما أمر.|لها حِكم نعرف بعضها كالانضباط والمساواة، وأصلها التعبد لله.
+التشريع|أليس الدين تقييدًا للحرية؟|كل حياة فيها قيود، والمهم أن تكون لمصلحتك.|قانون المرور يقيدك ليحميك. وعبودية الله تحرر من عبودية الهوى والناس.
+الشكوك|هل السؤال عن الدين حرام؟|السؤال طلبًا للحق مشروع.|قال تعالى: «فاسألوا أهل الذكر إن كنتم لا تعلمون». اسأل متخصصًا ولا تحمل السؤال وحدك.
+الشكوك|كلما رددت على شبهة ظهرت أخرى|ابنِ الأساس أولًا.|إذا ثبت عندك وجود الله وصدق الرسول ﷺ، فما أشكل عليك بعد ذلك تبحث عن جوابه بهدوء. لا تتابع محتوى الشبهات بلا علم.
+الشكوك|أهلي سيغضبون لو عرفوا أني أشك|لست وحدك، ويمكنك السؤال بدون اسم.|الشك ليس آخر الطريق. استخدم خانة السؤال المجهول هنا، أو تحدث إلى شيخ تثق به.`
+      .split("\n").forEach((row, i) => {
+        const [topic, doubt, brief, detailed] = row.split("|");
+        REFUTING_ATHEISM_DB.push({ id: "ra-z" + i, topic, doubt, brief, detailed, evidenceQuran: "", evidenceScience: "", evidenceLogic: "", relatedBooks: [], relatedVideos: [] });
+      });
+
+    function renderAtheismCorner(tab) {
+      if (tab === "start") return [
+        ["اهدأ", "السؤال ليس جريمة. خذ وقتك، ولا تقرأ عشر شبهات في ليلة واحدة."],
+        ["ابدأ بالأساس", "هل للكون خالق؟ افتح «الشبهات» واختر «وجود الله»."],
+        ["ثم النبوة", "كيف نعرف أن محمدًا ﷺ رسول؟ اختر «النبوة»."],
+        ["ثم الأسئلة الفرعية", "الشر والتشريع وغيرها تُفهم بعد ثبوت الأساس."],
+        ["اسأل إنسانًا", "أرسل سؤالك بدون اسم من أسفل الصفحة، وادعُ: اللهم أرني الحق حقًا وارزقني اتباعه."]
+      ].map(([t, d], i) => `<div class="islamic-card mb-2"><div class="fw-700 text-gold">${i + 1}. ${t}</div><p class="text-sm" style="margin:6px 0 0;line-height:1.9;">${d}</p></div>`).join("");
+      if (tab === "video") return `
+        <div class="islamic-card mb-3">
+          <div class="fw-700 text-gold mb-2">🎬 د. هيثم طلعت</div>
+          <iframe title="فيديوهات د. هيثم طلعت" src="https://www.youtube-nocookie.com/embed/videoseries?list=UULj8UFOcdFrvlh24Lw7jrgA" style="width:100%;aspect-ratio:16/9;border:0;border-radius:12px;" loading="lazy" allow="encrypted-media; picture-in-picture; fullscreen" allowfullscreen referrerpolicy="strict-origin-when-cross-origin"></iframe>
+          <p class="text-xs text-muted">اختر موضوعًا للبحث داخل قناته:</p>
+          <div class="flex-row flex-wrap">${["وجود الله", "الشر", "التطور", "النبوة", "القرآن", "المرأة", "الأخلاق", "الإلحاد"].map((q) => `<a class="chip" href="${HAITHAM_CHANNEL}/search?query=${encodeURIComponent(q)}" target="_blank" rel="noopener">${q} ↗</a>`).join("")}</div>
+          <a class="btn btn-primary mt-2" href="${HAITHAM_CHANNEL}" target="_blank" rel="noopener">افتح القناة على يوتيوب ↗</a>
+        </div>`;
+      return `<div class="fw-700 text-gold mb-2">📜 رسائل وكتب د. هيثم طلعت</div>
+        ${ATHEISM_RISALAS.map(([t, d, u]) => `<a class="islamic-card mb-2" style="display:block;" href="${u}" target="_blank" rel="noopener"><span class="fw-700 text-gold">${t} ↗</span><br><span class="text-xs text-secondary">${d}</span></a>`).join("")}
+        <div class="fw-700 text-gold mb-2 mt-3">📚 كتب أخرى</div>
+        ${SEED_LIBRARY_BOOKS.filter((b) => b.category === "الرد على الإلحاد").map((b) => `<p class="text-sm"><a class="text-gold" href="${escapeHtml(b.link)}" target="_blank" rel="noopener">${escapeHtml(b.title)} ↗</a> — ${escapeHtml(b.author)}</p>`).join("")}`;
+    }
+
+    async function shareCard(title, body, footer) {
+      try { await document.fonts.ready; } catch (e) {}
+      const c = document.createElement("canvas"); c.width = c.height = 1080;
+      const x = c.getContext("2d"); x.direction = "rtl"; x.textAlign = "center";
+      x.fillStyle = "#0b2f26"; x.fillRect(0, 0, 1080, 1080);
+      x.strokeStyle = "#d4af37"; x.lineWidth = 8; x.strokeRect(40, 40, 1000, 1000); x.lineWidth = 2; x.strokeRect(60, 60, 960, 960);
+      x.fillStyle = "#d4af37"; x.font = "bold 46px Amiri, serif"; x.fillText(title, 540, 160);
+      let size = 60, lines;
+      do {
+        x.font = `${size}px 'Amiri Quran', Amiri, serif`; lines = []; let line = "";
+        body.split(/\s+/).forEach((w) => { const t = line ? line + " " + w : w; if (x.measureText(t).width > 880 && line) { lines.push(line); line = w; } else line = t; });
+        lines.push(line); size -= 2;
+      } while (lines.length * size * 1.9 > 660 && size > 16);
+      x.fillStyle = "#fdf6e3";
+      lines.forEach((l, i) => x.fillText(l, 540, 560 - (lines.length - 1) * size * 0.95 + i * size * 1.9));
+      x.fillStyle = "#d4af37"; x.font = "38px Amiri, serif"; x.fillText(footer, 540, 940); x.font = "30px Amiri, serif"; x.fillText("أثر ونور", 540, 995);
+      c.toBlob(async (blob) => {
+        const file = new File([blob], "athar.png", { type: "image/png" });
+        try { if (navigator.canShare && navigator.canShare({ files: [file] })) { await navigator.share({ files: [file] }); return; } }
+        catch (e) { if (e.name === "AbortError") return; }
+        const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = "athar.png"; a.click();
+        setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+        showToast("تم حفظ الصورة");
+      }, "image/png");
+    }
+
+    const LESSON_QUIZ = `كم عدد سور القرآن؟|114|110|120
+ما أول ما نزل من القرآن؟|أول سورة العلق|سورة الفاتحة|سورة البقرة
+ما أعلى مراتب الدين في حديث جبريل؟|الإحسان|الإسلام|الإيمان
+كم عدد أركان الإيمان؟|ستة|خمسة|سبعة
+أي سورة تعدل ثلث القرآن؟|الإخلاص|الفلق|الكوثر
+متى يبدأ وقت أذكار الصباح المعتاد؟|بعد الفجر|بعد الظهر|بعد العشاء
+ما أحب الأعمال إلى الله؟|أدومها وإن قل|أكثرها ثم ينقطع|أشقها فقط`.split("\n").map((r) => r.split("|"));
+    function askLessonQuestion(day) {
+      const [q, right, w1, w2] = LESSON_QUIZ[day % LESSON_QUIZ.length];
+      openModal("سؤال سريع", `<p class="fw-700 text-gold">${q}</p>${shuffled([right, w1, w2]).map((o) => `<button class="btn btn-secondary mb-2" style="width:100%;" data-action="lesson-answer" data-ok="${o === right ? 1 : 0}">${o}</button>`).join("")}`);
+    }
+
+    document.addEventListener("click", (e) => {
+      const el = e.target.closest("[data-action]");
+      if (!el) return;
+      const act = el.dataset.action;
+      if (act === "atheism-tab") { runtime.atheismTab = el.dataset.t; renderApp(); }
+      else if (act === "share-daily") { const d = getDailyAyah(); shareCard("آية اليوم", d.text, d.ref); }
+      else if (act === "share-ayah") {
+        const s = SURAHS.find((v) => v.id === Number(el.dataset.surah)), a = s.ayahs.find((v) => v.n === Number(el.dataset.ayah));
+        shareCard("من القرآن الكريم", a.text, `سورة ${s.name} - الآية ${a.n}`);
+      }
+      else if (act === "lesson-answer") {
+        if (el.dataset.ok === "1") { closeModal(); showToast("إجابة صحيحة 👏"); } else { el.disabled = true; showToast("حاول مرة أخرى"); }
+      }
+      else if (act === "kids-cert") openModal("شهادة البطل", `<input class="input-field mb-2" id="certName" placeholder="اسم البطل" maxlength="30"><button class="btn btn-primary" data-action="kids-cert-make">احفظ الشهادة</button>`);
+      else if (act === "kids-cert-make") {
+        const n = document.getElementById("certName").value.trim();
+        if (n) shareCard("شهادة بطل الأربعين", `نشهد أن البطل ${n} أتم تحدي الأربعين يومًا. بارك الله فيه.`, "⭐ أحسنت ⭐");
+      }
+    });
+
+
+    /* ===== صور المنتجات وأغلفة الكتب ===== */
+    const safeImg = (v) => /^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+\/=]+$/.test(v || "") ? v : "";
+    const safeLink = (v) => /^https?:\/\/\S+$/i.test(v || "") ? v : "";
+    const imgTag = (v, style) => safeImg(v) ? `<img src="${v}" alt="" style="${style || "position:absolute;inset:0;width:100%;height:100%;object-fit:cover;border-radius:inherit;"}">` : "";
+    const imageField = (label, current) => `<label class="text-xs text-gold fw-700" style="display:block;margin:8px 0;">📷 ${label}
+      <input type="file" accept="image/*" data-img class="input-field mt-2">
+      <input type="hidden" name="image" value="${safeImg(current)}">
+      <img class="img-preview" alt="" src="${safeImg(current)}" style="max-width:140px;border-radius:10px;margin-top:8px;display:${safeImg(current) ? "block" : "none"};"></label>`;
+    document.addEventListener("change", (e) => {
+      const input = e.target.closest("input[data-img]");
+      if (!input || !input.files[0]) return;
+      const box = input.parentElement, button = input.form.querySelector('[type="submit"]');
+      const img = new Image(), url = URL.createObjectURL(input.files[0]);
+      button.disabled = true;
+      img.onload = () => {
+        const k = Math.min(1, 600 / Math.max(img.width, img.height));
+        const cv = document.createElement("canvas"); cv.width = Math.round(img.width * k); cv.height = Math.round(img.height * k);
+        const x = cv.getContext("2d"); x.fillStyle = "#fff"; x.fillRect(0, 0, cv.width, cv.height); x.drawImage(img, 0, 0, cv.width, cv.height);
+        const data = cv.toDataURL("image/jpeg", 0.72);
+        box.querySelector('[name="image"]').value = data;
+        const pv = box.querySelector(".img-preview"); pv.src = data; pv.style.display = "block";
+        button.disabled = false; URL.revokeObjectURL(url);
+      };
+      img.onerror = () => { button.disabled = false; input.value = ""; showToast("تعذرت قراءة الصورة، اختر صورة JPG أو PNG"); URL.revokeObjectURL(url); };
+      img.src = url;
+    });
+
+    /* ===== محتوى الأطفال الإضافي + مهمة اليوم + ألبوم الملصقات + الوضع الليلي ===== */
+    const addRows = (text, fn) => text.split("\n").forEach((r, i) => fn(r.split("|"), i));
+    addRows(`آدم عليه السلام يعتذر|أكل آدم من الشجرة التي نهاه الله عنها، فلم يكابر، بل قال هو وزوجه: ربنا ظلمنا أنفسنا. فتاب الله عليه.|لما تغلط اعتذر بسرعة.
+سفينة نوح|دعا نوح قومه سنين طويلة بصبر، ثم أمره الله أن يصنع سفينة، فنجا هو والمؤمنون ومعهم من كل زوجين اثنين.|الصبر آخره خير.
+إبراهيم والنار|ألقى القوم إبراهيم في النار لأنه دعا إلى عبادة الله وحده، فقال الله للنار: كوني بردًا وسلامًا. فخرج سالمًا.|الله يحمي من توكل عليه.
+موسى وأمه|خافت أم موسى على رضيعها، فأوحى الله إليها أن تضعه في صندوق في الماء، ثم رده إليها ووفى بوعده.|وعد الله حق.
+يوسف يسامح إخوته|صار يوسف عزيز مصر، وجاءه إخوته الذين ألقوه في البئر، فلم ينتقم وقال: لا تثريب عليكم اليوم.|المسامحة خلق الكبار.
+سليمان والنملة|سمع سليمان نملة تحذر أخواتها من جيشه، فتبسم وشكر الله على نعمته.|اشكر ربنا وانتبه حتى للصغير.
+يونس في بطن الحوت|نادى يونس في الظلمات: لا إله إلا أنت سبحانك إني كنت من الظالمين. فنجاه الله.|الدعاء ينجي وقت الضيق.
+أصحاب الكهف|فتية آمنوا بالله ولجأوا إلى كهف، فأنامهم الله سنين طويلة ثم أيقظهم، وكان معهم كلبهم عند الباب.|اختر أصحابًا يعينونك على الخير.
+عام الفيل|جاء أبرهة بالفيل ليهدم الكعبة، فأرسل الله طيرًا أبابيل ترميهم بحجارة.|للبيت رب يحميه.
+في غار حراء|كان النبي ﷺ يتعبد في غار حراء، فجاءه جبريل بأول الوحي: اقرأ.|القراءة والعلم أول الطريق.
+الهجرة والغار|اختبأ النبي ﷺ وأبو بكر في الغار، فخاف أبو بكر على النبي، فقال له: لا تحزن إن الله معنا.|لا تخف والله معك.
+فتح مكة|دخل النبي ﷺ مكة منتصرًا وهو متواضع، وعفا عن أهلها الذين آذوه.|القوي هو من يعفو.
+أبو بكر الصديق|صدّق أبو بكر النبي ﷺ حين كذبه الناس، وأنفق ماله في سبيل الله، فلقب بالصديق.|الصاحب الحقيقي يثبت وقت الشدة.
+عمر والعدل|كان عمر رضي الله عنه يتفقد الناس بالليل، ويحمل الطعام بنفسه للمحتاج.|المسؤول يخدم الناس.
+عثمان وبئر رومة|كان الماء العذب قليلًا في المدينة، فاشترى عثمان رضي الله عنه بئر رومة وجعلها للمسلمين.|الخير الباقي أحسن استثمار.
+علي الشجاع الصغير|أسلم علي رضي الله عنه وهو صبي، ونام في فراش النبي ﷺ ليلة الهجرة بشجاعة.|الصغير يقدر يعمل حاجة كبيرة.
+بلال يؤذن|صبر بلال رضي الله عنه على الأذى وهو يقول: أحد أحد. ثم صار مؤذن رسول الله ﷺ.|الثبات على الحق يرفع صاحبه.
+أنس خادم النبي|خدم أنس النبي ﷺ عشر سنين، فذكر أنه لم يقل له أف قط.|عامل من يساعدك بلطف.
+خديجة تطمئن النبي|لما رجع النبي ﷺ خائفًا بعد أول الوحي طمأنته خديجة وذكرت أنه يصل الرحم ويعين الضعيف.|شجع أهلك بالكلمة الطيبة.
+الجمل الذي اشتكى|رأى النبي ﷺ جملًا يبدو عليه التعب، فأمر صاحبه أن يتقي الله فيه ولا يجيعه.|ارحم الحيوان.
+سقي الكلب|أخبر النبي ﷺ عن رجل رأى كلبًا عطشان فسقاه، فشكر الله له وغفر له.|المعروف الصغير أجره كبير.`, ([title, story, lesson], i) => KIDS_SEERAH.push({ id: "ksx" + i, title, story, lesson }));
+    addRows(`🧼|النظافة|اغسل يديك قبل الأكل وبعده، فالمسلم نظيف.
+🍽️|آداب الأكل|سمّ الله، وكل بيمينك، وكل مما يليك.
+🚪|الاستئذان|اطرق الباب واستأذن قبل الدخول.
+👋|إفشاء السلام|قل: السلام عليكم لمن تعرف ومن لا تعرف.
+🤲|الدعاء للوالدين|قل: رب ارحمهما كما ربياني صغيرًا.
+😤|لا تغضب|إذا غضبت فاستعذ بالله، واسكت، واجلس.
+🎁|المشاركة|شارك ألعابك مع إخوتك.
+💧|لا تسرف|أغلق الصنبور وأنت تغسل أسنانك.
+🗣️|الكلمة الطيبة|لا تسخر من أحد ولا تلقبه بما يكره.
+📚|طلب العلم|تعلم كل يوم معلومة جديدة.
+🛣️|إماطة الأذى|أبعد القمامة عن الطريق، فهي صدقة.
+😴|آداب النوم|نم مبكرًا على جنبك الأيمن واذكر الله.`, ([icon, title, text], i) => KIDS_AWARENESS.push({ id: "kax" + i, icon, title, text }));
+    addRows(`من هو نبينا؟|محمد ﷺ هو خاتم الأنبياء، أرسله الله رحمة للعالمين.
+أركان الإيمان|أن تؤمن بالله وملائكته وكتبه ورسله واليوم الآخر والقدر خيره وشره.
+الملائكة|خلق من نور، يعبدون الله ولا يعصونه، ومنهم جبريل.
+القرآن|كلام الله، نزل على نبينا محمد ﷺ، ونحن نقرؤه ونعمل به.
+الجنة|دار أعدها الله للمؤمنين، فيها كل جميل.`, ([title, text], i) => KIDS_CREED.push({ id: "kcx" + i, title, text }));
+    addRows(`أَصْبَحْنَا وَأَصْبَحَ الْمُلْكُ لِلَّهِ (الصباح)|1
+اللَّهُ أَكْبَرُ|10
+أَسْتَغْفِرُ اللَّهَ|5
+اللَّهُمَّ صَلِّ عَلَى مُحَمَّدٍ|10
+بِسْمِ اللَّهِ تَوَكَّلْتُ عَلَى اللَّهِ (عند الخروج)|1
+رَبِّ زِدْنِي عِلْمًا (قبل المذاكرة)|3`, ([text, n], i) => KIDS_ADHKAR.push({ id: "kadx" + i, text, target: Number(n) }));
+    addRows(`من النبي الذي بنى السفينة؟|نوح عليه السلام|هود عليه السلام|صالح عليه السلام
+من النبي الذي ابتلعه الحوت؟|يونس عليه السلام|أيوب عليه السلام|لوط عليه السلام
+من النبي الذي كلمه الله؟|موسى عليه السلام|داود عليه السلام|يحيى عليه السلام
+من أول مؤذن في الإسلام؟|بلال|أنس|خالد
+من أول الخلفاء الراشدين؟|أبو بكر|عمر|علي
+في أي شهر نصوم؟|رمضان|شعبان|شوال
+ماذا نقول قبل الأكل؟|بسم الله|الحمد لله|سبحان الله
+ماذا نقول عند العطاس؟|الحمد لله|أستغفر الله|الله أكبر
+كم ركعة في صلاة الفجر؟|ركعتان|أربع|ثلاث
+كم ركعة في صلاة المغرب؟|ثلاث|ركعتان|أربع
+ما أول سورة في المصحف؟|الفاتحة|البقرة|الناس
+ما أطول سورة في القرآن؟|البقرة|آل عمران|النساء
+من الحيوان الذي كان مع أصحاب الكهف؟|كلب|قط|حصان
+من الملك الذي ينزل بالوحي؟|جبريل|ميكائيل|مالك
+أين وُلد النبي ﷺ؟|مكة|المدينة|القدس
+إلى أين هاجر النبي ﷺ؟|المدينة|الطائف|اليمن`, (r) => KIDS_QUIZ.push(r));
+
+    const STICKERS = ["🕌","🕋","📖","🌙","⭐","🐪","🐳","🚢","🌴","🐜","🐦","🐘","🌈","🍯","🫒","🌻","🦋","🏅","🏆","👑"];
+    const funRead = () => { let f = {}; try { f = JSON.parse(localStorage.getItem("athar_kids_fun")) || {}; } catch (e) {} if (f.date !== dayKey()) { f.date = dayKey(); f.done = {}; } return f; };
+    const funSave = (f) => { try { localStorage.setItem("athar_kids_fun", JSON.stringify(f)); } catch (e) {} };
+    const TASKS = [["story", "📖 اقرأ قصة أو درس", "stories"], ["dhikr", "🤲 قل ذكرًا", "adhkar"], ["quiz", "🎮 جاوب سؤال صح", "home"]];
+    function renderKidsDaily() {
+      const f = funRead(), stars = state.kids.stars || 0;
+      const streak = f.last === dayKey() || f.last === dayKey(-1) ? f.streak || 0 : 0;
+      const all = TASKS.every(([k]) => f.done[k]);
+      return `<div class="kids-card" style="margin-bottom:14px;">
+        <div style="font-weight:800;color:#146347;">🎯 مهمة النهاردة ${streak ? `• 🔥 ${streak} يوم ورا بعض` : ""}</div>
+        ${TASKS.map(([k, label, tab]) => `<button class="kids-btn ${f.done[k] ? "kids-btn-sun" : "kids-btn-soft"}" style="width:100%;margin-top:8px;" data-action="kids-set-tab" data-tab="${tab}">${f.done[k] ? "✅" : "⬜"} ${label}</button>`).join("")}
+        ${all ? `<p style="font-weight:800;text-align:center;margin:10px 0 0;">🎉 خلصت مهمة النهاردة! مستنيينك بكرة.</p>` : ""}
+      </div>
+      <div class="kids-card" style="margin-bottom:14px;text-align:center;">
+        <div style="font-weight:800;color:#146347;">🗂️ ألبوم الملصقات (${Math.min(STICKERS.length, Math.floor(stars / 3))}/${STICKERS.length})</div>
+        <div style="font-size:1.7rem;display:grid;grid-template-columns:repeat(5,1fr);gap:8px;margin-top:8px;">${STICKERS.map((s, i) => `<span>${stars >= (i + 1) * 3 ? s : "❔"}</span>`).join("")}</div>
+        <div style="font-size:0.8rem;margin-top:6px;">كل 3 نجوم تفتح ملصقًا جديدًا</div>
+      </div>`;
+    }
+    const kidsDark = () => { try { return localStorage.getItem("athar_kids_dark") === "1"; } catch (e) { return false; } };
+
+    document.addEventListener("click", (e) => {
+      const el = e.target.closest("[data-action]");
+      if (!el) return;
+      const act = el.dataset.action;
+      if (act === "kids-dark") { const on = !kidsDark(); try { localStorage.setItem("athar_kids_dark", on ? "1" : "0"); } catch (x) {} document.documentElement.classList.toggle("kids-dark", on); el.textContent = on ? "☀️" : "🌙"; return; }
+      let task = null;
+      if (act === "kids-complete-lesson" && !state.kids.completedLessons.includes(el.dataset.id)) task = "story";
+      else if (act === "kids-tap-dhikr") task = "dhikr";
+      else if (act === "kids-answer" && el.dataset.ok === "1") task = "quiz";
+      if (!task) return;
+      const f = funRead();
+      if (f.done[task]) return;
+      f.done[task] = 1;
+      if (TASKS.every(([k]) => f.done[k])) {
+        f.streak = f.last === dayKey(-1) ? (f.streak || 0) + 1 : 1; f.last = dayKey();
+        setTimeout(() => showToast("🎉 خلصت مهمة النهاردة يا بطل!"), 900);
+      }
+      funSave(f);
+      if (runtime.kidsTab === "home" || !runtime.kidsTab) setTimeout(renderApp, 50);
+    }, true);
+    if (kidsDark()) document.documentElement.classList.add("kids-dark");
+
+
     /* =========================================================================
        2. إدارة الحالة والتخزين المحلي (State & LocalStorage)
     ========================================================================= */
@@ -6148,7 +6711,7 @@ commit;
       openReelTafsirKey: null,
       mushafSubPage: "reader", // reader | lockscreen
       lockScreenOff: false,
-      programsSectionTab: "worship", // worship | programs
+      programsSectionTab: "hub",
       worshipSubTab: "adhkar", // adhkar | duas | tasbih | khatma | fasting | zakat
       adhkarActiveCat: "morning",
       duaFilterCat: "الكل",
@@ -6894,6 +7457,7 @@ commit;
                 ${isDailySaved ? "★ محفوظة" : "☆ حفظ الآية"}
               </button>
               <button class="btn btn-secondary" data-action="copy-daily-ayah">نسخ</button>
+              <button class="btn btn-secondary" data-action="share-daily">🖼️ شارك كصورة</button>
               <button class="btn btn-secondary" data-action="go-tab" data-tab="audio">🎧 صوتيات</button>
             </div>
           </div>
@@ -6901,7 +7465,7 @@ commit;
           <!-- زر التحويل الكبير الودود إلى وضع الأطفال -->
           ${window.matchMedia("(display-mode: standalone)").matches ? "" : `<button class="btn btn-secondary" style="width:100%;margin-top:12px;" data-action="install-app">📲 ثبّت التطبيق على جهازك</button>`}
           <nav class="home-hub" aria-label="أقسام الموقع">
-            ${[["mushaf","📖","المصحف"],["programs","🗓️","برامجي"],["library","📚","المكتبة"],["refute","🧠","رد الشبهات"],["support","🤝","الدعم"],["community","👥","المجتمع"],["audio","🎧","صوتيات"],["store","🛍️","المتجر"]].map(([t,i,l]) => `<button class="home-hub-btn" data-action="go-tab" data-tab="${t}"><span>${i}</span>${l}</button>`).join("")}
+            ${[["mushaf","📖","المصحف"],["programs","🗓️","برامجي"],["library","📚","المكتبة"],["refute","🧠","ركن الإلحاد"],["support","🤝","الدعم"],["community","👥","المجتمع"],["audio","🎧","صوتيات"],["store","🛍️","المتجر"]].map(([t,i,l]) => `<button class="home-hub-btn" data-action="go-tab" data-tab="${t}"><span>${i}</span>${l}</button>`).join("")}
             <button class="home-hub-btn" data-action="open-asma"><span>✨</span>الأسماء الحسنى</button>
           </nav>
 
@@ -7288,9 +7852,9 @@ commit;
         <section class="tab-pane">
           <div class="page-header-arch">
             <h1 class="page-header-title">المصحف الشريف</h1>
-            <p class="page-header-sub">قراءة عمودية سلسة بأسلوب الريلز، تفسير، تمييز، وآية الشاشة</p>
+            <p class="page-header-sub">قراءة عمودية سلسة بأسلوب الريلز، تفسير، وتمييز الآيات</p>
             <div class="flex-row mt-3" style="justify-content:center;">
-              <button class="btn btn-primary" data-action="open-lockscreen">📱 إعدادات آية الشاشة</button>
+              
             </div>
           </div>
 
@@ -7377,7 +7941,7 @@ commit;
               <button class="btn btn-secondary" data-action="change-font" data-delta="2" title="تكبير الخط">A+</button>
               <button class="btn ${mode === "reels" ? "btn-primary" : "btn-secondary"}" data-action="set-mushaf-mode" data-mode="reels">ريلز عمودي</button>
               <button class="btn ${mode === "continuous" ? "btn-primary" : "btn-secondary"}" data-action="set-mushaf-mode" data-mode="continuous">مصحف</button>
-              <button class="btn btn-secondary" data-action="open-lockscreen">آية الشاشة</button>
+              
               ${mode === "reels" ? `<button class="btn btn-primary" data-action="reels-full">⛶ ملء الشاشة</button>` : ""}
             </div>
           </div>
@@ -8122,7 +8686,7 @@ commit;
         if (prog) return renderProgramDetail(prog);
       }
 
-      const sec = runtime.programsSectionTab || "worship";
+      const sec = runtime.programsSectionTab || "hub";
       const sub = runtime.worshipSubTab || "adhkar";
       const categories = ["الكل", "قرآن", "تزكية", "فقه", "سيرة", "أذكار"];
       const filtered = PROGRAMS.filter((p) => state.programFilter === "الكل" || p.category === state.programFilter);
@@ -8130,18 +8694,15 @@ commit;
       return `
         <section class="tab-pane">
           <div class="page-header-arch">
-            <h1 class="page-header-title">العبادات اليومية والبرامج</h1>
-            <p class="page-header-sub">أذكار، أدعية، مسبحة متعددة، مخطط ختمة، صيام، زكاة، وبرامج إيمانية</p>
+            <h1 class="page-header-title">برامجي</h1>
+            <p class="page-header-sub">مهامك اليومية وبرامجك في مكان واحد</p>
             <div class="flex-row mt-3" style="justify-content:center;">
-              <button class="btn ${sec === "tawawe" ? "btn-primary" : "btn-secondary"}" data-action="set-programs-sec" data-sec="tawawe">🌟 توعوي</button>
-              <button class="btn ${sec === "iltizam" ? "btn-primary" : "btn-secondary"}" data-action="set-programs-sec" data-sec="iltizam">🌿 التزام</button>
-              <button class="btn ${sec === "worship" ? "btn-primary" : "btn-secondary"}" data-action="set-programs-sec" data-sec="worship">العبادات اليومية</button>
-              <button class="btn ${sec === "programs" ? "btn-primary" : "btn-secondary"}" data-action="set-programs-sec" data-sec="programs">البرامج</button>
+              ${sec === "hub" ? "" : `<button class="btn btn-secondary" data-action="set-programs-sec" data-sec="hub">→ كل البرامج</button>`}
               <span class="badge" style="padding:6px 12px;">🔥 ${state.progress.streakDays} أيام</span>
             </div>
           </div>
 
-          ${sec === "tawawe" ? renderTawaweSection() : sec === "iltizam" ? renderIltizamSection() : sec === "worship" ? `
+          ${sec === "hub" ? renderProgramsHub() : sec === "tawawe" ? renderTawaweSection() : sec === "iltizam" ? renderIltizamSection() : sec === "worship" ? `
             <div class="worship-subnav">
               ${[
                 { id: "adhkar", label: "الأذكار" },
@@ -8634,9 +9195,10 @@ commit;
               ${shown.map((o) => `<button class="kids-btn kids-btn-soft" style="width:100%;margin-bottom:8px;" data-action="kids-answer" data-q="${i}" data-ok="${o === right ? 1 : 0}">${o}</button>`).join("")}
             </div>`;
           })()}
+          ${renderKidsDaily()}
           <h3 style="margin:8px 4px 10px;color:#146347;font-size:1.2rem;">دروس التوعية السريعة</h3>
           <div class="cards-grid cards-grid-3">
-            ${KIDS_AWARENESS.map((it) => {
+            ${[...KIDS_AWARENESS].sort((x, y) => k.completedLessons.includes(x.id) - k.completedLessons.includes(y.id)).slice(0, 6).map((it) => {
               const done = k.completedLessons.includes(it.id);
               return `
                 <div class="kids-card ${done ? "done" : ""}">
@@ -8663,12 +9225,13 @@ commit;
         `;
       } else if (tab === "stories") {
         bodyHtml = `
-          <h3 style="margin:4px 4px 10px;color:#146347;font-size:1.25rem;">قصص السيرة النبوية للصغار</h3>
+          <h3 style="margin:4px 4px 10px;color:#146347;font-size:1.25rem;">قصص وحكايات للأبطال</h3>
           <div class="cards-grid cards-grid-3 mb-3">
             ${KIDS_SEERAH.map((s) => {
               const done = k.completedLessons.includes(s.id);
               return `
                 <div class="kids-card ${done ? "done" : ""}">
+                  ${kidsArt(s)}
                   <div style="font-weight:800;font-size:1.05rem;color:#146347;margin-bottom:6px;">📖 ${escapeHtml(s.title)}</div>
                   <p style="font-size:0.9rem;line-height:1.7;margin:0 0 8px;">${escapeHtml(s.story)}</p>
                   <div style="background:#fff4d1;padding:8px 10px;border-radius:14px;font-size:0.82rem;font-weight:700;margin-bottom:10px;">💡 الدرس: ${escapeHtml(s.lesson)}</div>
@@ -8740,6 +9303,8 @@ commit;
             </div>
           `).join("")}
         `;
+      } else if (tab === "learn") {
+        bodyHtml = renderKidsLearn();
       } else if (tab === "forty") {
         const doneArr = k.fortyDone || [];
         const pct = Math.round((doneArr.length / 40) * 100);
@@ -8753,6 +9318,7 @@ commit;
               <div style="font-size:0.8rem;font-weight:800;color:#146347;margin-top:4px;">أنجزت ${doneArr.length} من 40 يومًا (${pct}%)</div>
             </div>
           </div>
+          ${doneArr.length >= 40 ? `<button class="kids-btn" style="width:100%;margin-bottom:10px;" data-action="kids-cert">🏅 احصل على شهادتك</button>` : `<div class="kids-card" style="margin-bottom:10px;">🏅 أكمل الأربعين يومًا لتحصل على شهادة باسمك</div>`}
           <div class="kids-card">
             <div class="kids-day-grid">
               ${KIDS_40_TITLES.map((t, i) => {
@@ -8760,7 +9326,7 @@ commit;
                 const isDone = doneArr.includes(day);
                 const isCur = !isDone && (day === 1 || doneArr.includes(day - 1));
                 return `
-                  <button class="kids-day-btn ${isDone ? "done" : isCur ? "current" : ""}" data-action="kids-toggle-day" data-day="${day}" title="${escapeHtml(t)}">
+                  <button class="kids-day-btn ${isDone ? "done" : isCur ? "current" : ""}" data-action="kids-day" data-day="${day}" title="${escapeHtml(t)}">
                     <span>${day}</span>
                     <span style="font-size:0.7rem;">${isDone ? "⭐" : "●"}</span>
                   </button>
@@ -8783,6 +9349,7 @@ commit;
             </div>
             <div class="flex-row flex-wrap">
               <span class="kids-stars-pill">⭐ ${k.stars || 0}</span>
+              <button class="kids-parent-btn" data-action="kids-dark" title="الوضع الليلي">${kidsDark() ? "☀️" : "🌙"}</button>
               <button class="kids-parent-btn" data-action="kids-pin-settings" title="قفل الوالدين">${k.pinEnabled ? "🔒" : "🔓"}</button>
               <button class="kids-parent-btn" data-action="exit-kids-mode">العودة للموقع الرئيسي</button>
             </div>
@@ -8794,6 +9361,7 @@ commit;
             ${[
               { id: "home", icon: "🏠", label: "الرئيسية" },
               { id: "stories", icon: "📖", label: "القصص" },
+              { id: "learn", icon: "🕌", label: "أتعلّم" },
               { id: "adhkar", icon: "🤲", label: "الأذكار" },
               { id: "videos", icon: "🎬", label: "فيديو" },
               { id: "forty", icon: "⭐", label: "40 يوم" }
@@ -9118,6 +9686,7 @@ commit;
                       ${it.status === "pending" ? "قيد المراجعة" : it.status === "approved" ? "معتمد" : "محذوف"}
                     </span>
                   </div>
+                  ${(() => { const r = [...state.sellerProducts, ...state.submittedBooks].find((x) => x.id === it.refId); return r ? imgTag(r.image, "max-width:120px;border-radius:10px;display:block;margin-bottom:6px;") + (safeLink(r.link) ? `<a class="text-xs text-gold" href="${escapeHtml(r.link)}" target="_blank" rel="noopener noreferrer">راجع رابط الكتاب ↗</a>` : "") : ""; })()}
                   <div class="text-sm fw-700">${escapeHtml(it.content)}</div>
                   <div class="text-xs text-muted">السبب: ${escapeHtml(it.reason)} • المُبلّغ: ${escapeHtml(it.reporter)}</div>
                 </div>
@@ -9167,6 +9736,7 @@ commit;
           <div class="flex-between flex-wrap mb-3">
             <span class="fw-700 text-gold">منتجات المتجر (${state.storeProducts.length})</span>
             <button class="btn btn-primary" data-action="admin-open-add-product">+ إضافة منتج</button>
+            <button class="btn btn-secondary" data-action="open-add-book">+ إضافة كتاب</button>
           </div>
           <div class="cards-grid cards-grid-2 mb-3">
             ${state.storeProducts.map((p, idx) => `
@@ -9399,7 +9969,7 @@ commit;
               ${filtered.map((p) => `
                 <article class="store-card">
                   <div class="store-photo" style="background:${escapeHtml(p.bg || "linear-gradient(155deg,#0f4d3b,#07231b)")};">
-                    <span>${p.icon || "🎁"}</span>
+                    <span>${p.icon || "🎁"}</span>${imgTag(p.image)}
                     <span class="store-photo-badge">${escapeHtml(p.tag || p.category)}</span>
                   </div>
                   <div class="store-body">
@@ -9439,7 +10009,7 @@ commit;
                     <input type="number" name="price" min="1" class="input-field mt-2" placeholder="150" required />
                   </div>
                   <div>
-                    <label class="text-xs text-gold fw-700">أيقونة / طابع الصورة</label>
+                    <label class="text-xs text-gold fw-700">أيقونة (تظهر لو مفيش صورة)</label>
                     <select name="icon" class="select-field mt-2">
                       <option value="🎁">هدية 🎁</option>
                       <option value="📖">مصحف 📖</option>
@@ -9451,6 +10021,7 @@ commit;
                   </div>
                 </div>
                 <div class="mt-2">
+                  ${imageField("صورة المنتج")}
                   <label class="text-xs text-gold fw-700">وصف المنتج</label>
                   <textarea name="desc" rows="3" class="textarea-field mt-2" placeholder="اشرح خامة المنتج ومميزاته..." required></textarea>
                 </div>
@@ -9504,7 +10075,7 @@ commit;
       runtime.detailQty = 1;
       openModal(p.name, `
         <div class="store-photo" style="border-radius:16px;border:1px solid var(--gold-soft);margin-bottom:12px;background:${escapeHtml(p.bg || "linear-gradient(155deg,#0f4d3b,#07231b)")};">
-          <span>${p.icon || "🎁"}</span>
+          <span>${p.icon || "🎁"}</span>${imgTag(p.image)}
           <span class="store-photo-badge">${escapeHtml(p.category)}</span>
         </div>
         <p class="text-sm text-secondary" style="line-height:1.8;margin:0 0 12px;">${escapeHtml(p.desc || "منتج إسلامي مختار بعناية من متجر أثر ونور.")}</p>
@@ -9573,7 +10144,6 @@ commit;
           <input type="text" name="address" class="input-field mb-2" placeholder="العنوان التفصيلي" required />
           <select name="payment" class="select-field mb-3">
             <option value="الدفع عند الاستلام">الدفع عند الاستلام</option>
-            <option value="بطاقة بنكية (تجريبي)">بطاقة بنكية (واجهة تجريبية)</option>
           </select>
           <button type="submit" id="checkoutSubmit" class="btn btn-primary" style="width:100%;">تأكيد الطلب (${finalTotal} ج.م)</button>
         </form>
@@ -9608,6 +10178,10 @@ commit;
             </div>
           </div>
 
+          <div class="islamic-card islamic-card-gold mb-3">
+            <div class="fw-700 text-gold mb-2">📜 اقرأ الحديث من داخل الموقع</div>
+            <div class="flex-row flex-wrap">${Object.entries(HADITH_BOOKS).map(([id, b]) => `<button class="btn btn-primary" data-action="hadith-open" data-book="${id}">${b[0]}</button>`).join("")}</div>
+          </div>
           <div class="page-header-arch">
             <h1 class="page-header-title">مكتبة أثر ونور</h1>
             <p class="page-header-sub">رفوف منتقاة في العقيدة والسيرة والفقه والتزكية وكتب الأطفال</p>
@@ -9639,7 +10213,7 @@ commit;
                 </div>
               ` : filtered.map((b) => `
                 <article class="book-card">
-                  <div class="book-cover" style="background:${escapeHtml(b.coverBg || "linear-gradient(155deg,#0f4d3b,#07231b)")};">
+                  <div class="book-cover" style="position:relative;background:${escapeHtml(b.coverBg || "linear-gradient(155deg,#0f4d3b,#07231b)")};">${imgTag(b.image, "position:absolute;inset:0;width:100%;height:100%;object-fit:cover;z-index:1;border-radius:inherit;")}
                     <span style="color:var(--gold-bright);">${starSvg(14)}</span>
                     <div class="book-cover-title">${escapeHtml(b.title)}</div>
                     <span style="font-size:0.62rem;opacity:0.85;">${escapeHtml(b.category)}</span>
@@ -9656,8 +10230,8 @@ commit;
                     </div>
                     <div class="flex-row flex-wrap mt-2">
                       ${b.link ? `<a class="btn btn-primary" style="padding:5px 11px;font-size:0.76rem;text-decoration:none;" href="${escapeHtml(b.link)}" target="_blank" rel="noopener">النسخة الكاملة ↗</a>` : ""}
-                      <button class="btn btn-secondary" style="padding:5px 11px;font-size:0.76rem;" data-action="open-book-detail" data-id="${b.id}">اقرأ الآن</button>
-                      <button class="btn btn-secondary" style="padding:5px 11px;font-size:0.76rem;" data-action="download-book-sample" data-id="${b.id}">تحميل</button>
+                      ${b.link ? "" : `<button class="btn btn-secondary" style="padding:5px 11px;font-size:0.76rem;" data-action="open-book-detail" data-id="${b.id}">نبذة عن الكتاب</button>`}
+                      
                     </div>
                   </div>
                 </article>
@@ -9686,7 +10260,7 @@ commit;
         </div>
         <div class="flex-between">
           <button class="btn btn-secondary" style="padding:6px 12px;font-size:0.78rem;" data-action="reader-page" data-id="${b.id}" data-delta="-1" ${idx === 0 ? "disabled" : ""}>→ الصفحة السابقة</button>
-          <span class="text-xs text-muted">نموذج قراءة: ${idx + 1} / ${pages.length}</span>
+          <span class="text-xs text-muted">${idx + 1} / ${pages.length}</span>
           <button class="btn btn-secondary" style="padding:6px 12px;font-size:0.78rem;" data-action="reader-page" data-id="${b.id}" data-delta="1" ${idx >= pages.length - 1 ? "disabled" : ""}>الصفحة التالية ←</button>
         </div>
       `);
@@ -9707,9 +10281,8 @@ commit;
             <option value="linear-gradient(155deg,#521b2c,#240a12)">غلاف عنابي عتيق</option>
             <option value="linear-gradient(155deg,#4f3617,#211608)">غلاف بني تراثي</option>
           </select>
-          <div class="text-xs text-muted mb-2" style="padding:8px 10px;border:1px dashed var(--gold-soft);border-radius:10px;">
-            📎 رفع صورة غلاف مخصصة (عنصر نائب في النموذج التجريبي)
-          </div>
+          ${imageField("صورة الغلاف (اختياري)")}
+          <input type="url" name="link" class="input-field mb-2" placeholder="رابط قراءة أو تحميل الكتاب (اختياري) https://" dir="ltr" />
           <textarea name="desc" rows="3" class="textarea-field mb-3" placeholder="اكتب وصفًا مختصرًا للكتاب..." required></textarea>
           <button type="submit" class="btn btn-primary" style="width:100%;">إرسال الكتاب للمراجعة</button>
         </form>
@@ -9813,14 +10386,14 @@ commit;
         }
       });
 
-      return out;
+      return out.concat(extraSearchItems(q, match));
     }
 
     function renderGlobalSearchView() {
       const q = runtime.globalQuery || "";
       const filter = runtime.globalFilter || "الكل";
       const all = q.trim() ? collectGlobalSearchItems(q) : [];
-      const types = ["الكل", "القرآن", "الكتب", "الرد على الإلحاد", "المنشورات", "القصص", "الريلز", "البرامج", "المتجر", "الأسئلة"];
+      const types = ["الكل", "الأقسام", "الأذكار", "الأدعية", "الأطفال", "الأسماء الحسنى", "القرآن", "الكتب", "الرد على الإلحاد", "المنشورات", "القصص", "الريلز", "البرامج", "المتجر", "الأسئلة"];
       const filtered = filter === "الكل" ? all : all.filter((it) => it.type === filter);
 
       return `
@@ -9860,7 +10433,7 @@ commit;
                 <div class="islamic-card" style="text-align:center;">
                   <p class="text-sm text-secondary" style="margin:0;">لا توجد نتائج مطابقة لـ «${escapeHtml(q)}» في هذا القسم.</p>
                 </div>
-              ` : filtered.slice(0, 30).map((it) => `
+              ` : filtered.slice(0, 100).map((it) => `
                 <button class="surah-row" ${it.action} style="align-items:flex-start;">
                   <div>
                     <div class="flex-row mb-2">
@@ -9892,17 +10465,17 @@ commit;
           </div>
 
           <div class="page-header-arch">
-            <h1 class="page-header-title">الرد على الإلحاد والشبهات</h1>
+            <h1 class="page-header-title">ركن الإلحاد والشبهات</h1>
             <p class="page-header-sub">قاعدة معرفية منظّمة تعرض التساؤل بأمانة ثم الرد العقلي والعلمي والشرعي بهدوء</p>
           </div>
 
+          <div class="chip-row mb-3" style="flex-wrap:wrap;">${[["q","❓ الشبهات"],["start","🧭 ابدأ من هنا"],["video","🎬 فيديوهات"],["books","📜 رسائل وكتب"]].map(([t, l]) => `<button class="chip ${(runtime.atheismTab || "q") === t ? "active" : ""}" data-action="atheism-tab" data-t="${t}">${l}</button>`).join("")}</div>
+          ${(runtime.atheismTab || "q") !== "q" ? renderAtheismCorner(runtime.atheismTab) : `
           <form class="flex-row mb-3" data-form="refute-search">
             <input type="search" name="q" class="input-field" style="flex:1;" placeholder="ابحث في الشبهات..." value="${escapeHtml(rq)}" />
             <button class="btn btn-primary" type="submit">بحث</button>
           </form>
-          <details class="islamic-card mb-3"><summary class="text-gold fw-700" style="cursor:pointer;">📚 كتب في الرد على الإلحاد</summary>
-            ${SEED_LIBRARY_BOOKS.filter((b) => b.category === "الرد على الإلحاد").map((b) => `<p class="text-sm" style="margin:10px 0 0;"><a class="text-gold" href="${escapeHtml(b.link)}" target="_blank" rel="noopener">${escapeHtml(b.title)} ↗</a> — ${escapeHtml(b.author)}</p>`).join("")}
-          </details>
+          
 
           <div class="chip-row mb-3">
             ${topics.map((t) => `
@@ -9947,7 +10520,7 @@ commit;
                 ` : ""}
               </article>
             `;
-          }).join("")}
+          }).join("")}`}
 
           <div class="ask-anon-cta">
             <h3 class="amiri-font" style="margin:0 0 6px;font-size:1.3rem;color:#a4e3ec;">لم تجد سؤالك؟</h3>
@@ -10307,6 +10880,7 @@ commit;
           </button>
           <button class="btn btn-secondary" data-action="set-last-read" data-surah="${surahId}" data-ayah="${ayahNum}">تحديد كموضع قراءة</button>
           <button class="btn btn-secondary" data-action="copy-text" data-copy="${escapeHtml(ayah.text)} (سورة ${escapeHtml(surah.name)}: ${ayah.n})">نسخ الآية</button>
+          <button class="btn btn-secondary" data-action="share-ayah" data-surah="${surahId}" data-ayah="${ayahNum}">🖼️ شارك كصورة</button>
         </div>
         <form class="mt-3" data-form="save-note" data-surah="${surahId}" data-ayah="${ayahNum}">
           <label class="text-xs text-gold fw-700" style="display:block;margin-bottom:6px;">ملاحظة تدبّر شخصية</label>
@@ -10409,10 +10983,7 @@ commit;
               <p class="amiri-font" style="font-size:1.65rem;line-height:1.9;margin:0;">${escapeHtml(st.text)}</p>
             </div>
 
-            <form class="flex-row" data-form="story-reply" data-story="${st.id}">
-              <input type="text" name="reply" class="input-field" placeholder="أرسل ردًا لطيفًا..." style="background:rgba(0,0,0,0.35);border-color:rgba(212,175,55,0.6);color:#fff;" required />
-              <button type="submit" class="btn btn-primary" style="white-space:nowrap;">إرسال</button>
-            </form>
+            
           </div>
         </div>
       `;
@@ -11106,6 +11677,7 @@ commit;
           stampToday("forty");
           fp.completedDays.push(fp.day);
           showToast(`أتممت درس اليوم ${fp.day}!`);
+          askLessonQuestion(fp.day);
         } else if (fp.day < 40) {
           fp.day += 1;
           showToast(`انتقلت إلى اليوم ${fp.day}`);
@@ -12013,7 +12585,7 @@ commit;
       }
 
       if (action === "open-refute-item") {
-        state.activeTab = "refute";
+        state.activeTab = "refute"; runtime.atheismTab = "q";
         runtime.openRefuteId = target.dataset.id;
         renderApp();
         window.scrollTo({ top: 0, behavior: "smooth" });
@@ -12345,6 +12917,7 @@ commit;
             <input type="text" class="input-field mb-2" name="name" placeholder="اسم المنتج" required />
             <input type="text" class="input-field mb-2" name="price" placeholder="السعر (مثال: 150 ج.م)" required />
             <input type="text" class="input-field mb-3" name="tag" placeholder="وسم (جديد / مميز)" value="جديد" />
+            ${imageField("صورة المنتج")}
             <button type="submit" class="btn btn-primary" style="width:100%;">إضافة المنتج</button>
           </form>
         `);
@@ -12360,6 +12933,7 @@ commit;
             <input type="text" class="input-field mb-2" name="name" value="${escapeHtml(p.name)}" required />
             <input type="text" class="input-field mb-2" name="price" value="${escapeHtml(p.price)}" required />
             <input type="text" class="input-field mb-3" name="tag" value="${escapeHtml(p.tag)}" />
+            ${imageField("صورة المنتج", p.image)}
             <button type="submit" class="btn btn-primary" style="width:100%;">حفظ التعديل</button>
           </form>
         `);
@@ -12794,7 +13368,7 @@ commit;
         const idx = Number(form.dataset.idx);
         const priceNum = parseFloat(form.price.value.replace(/[٠-٩]/g, (d) => "٠١٢٣٤٥٦٧٨٩".indexOf(d)).replace(/[^0-9.]/g, "")) || 0;
         if (!priceNum) { showToast("أدخل سعرًا صحيحًا"); return; }
-        const obj = { name: form.name.value.trim(), price: `${priceNum} ج.م`, priceNum, tag: form.tag.value.trim() || "مميز" };
+        const obj = { name: form.name.value.trim(), price: `${priceNum} ج.م`, priceNum, tag: form.tag.value.trim() || "مميز", image: safeImg(form.image.value) };
         if (idx >= 0) state.storeProducts[idx] = { ...state.storeProducts[idx], ...obj };
         else state.storeProducts.unshift({ id: "prd-" + Date.now(), category: "هدايا", icon: "🎁", desc: "", ...obj });
         saveState();
@@ -12897,7 +13471,9 @@ commit;
           category,
           desc,
           status: "pending",
-          coverBg: form.coverBg.value
+          coverBg: form.coverBg.value,
+          image: safeImg(form.image.value),
+          link: safeLink(form.link.value.trim())
         });
         state.admin.moderation.unshift({
           id: "mod-bk-" + Date.now(),
@@ -12928,6 +13504,7 @@ commit;
           desc: form.desc.value.trim(),
           status: "pending",
           icon: form.icon.value,
+          image: safeImg(form.image.value),
           bg: "linear-gradient(155deg,#0f4d3b,#07231b)"
         });
         state.admin.moderation.unshift({
